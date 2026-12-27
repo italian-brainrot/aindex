@@ -5,14 +5,15 @@ import {
   recordName,
   slugifyName,
   SIMILAR_NAME_THRESHOLD,
-} from '/shared/fuzzy.js';
-import { parseCompactNumber } from '/shared/numbers.js';
+} from '../shared/fuzzy.js';
+import { parseCompactNumber } from '../shared/numbers.js';
 
 const state = {
   models: [],
   benchmarks: [],
   scores: [],
   activeTab: 'scores',
+  scoreFilter: null,
   loading: true,
   loadError: null,
   modal: null,
@@ -50,6 +51,30 @@ function safeUrl(value) {
 
 function recordId(record) {
   return String(record?.model_id ?? record?.benchmark_id ?? '');
+}
+
+function entityScoreCount(type, id) {
+  const field = type === 'model' ? 'model' : 'benchmark';
+  return state.scores.filter((score) => score[field] === id).length;
+}
+
+function scoreFilterRecord() {
+  if (!state.scoreFilter) return null;
+  const collection = state.scoreFilter.type === 'model' ? 'models' : 'benchmarks';
+  const idField = state.scoreFilter.type === 'model' ? 'model_id' : 'benchmark_id';
+  return state[collection].find((record) => record[idField] === state.scoreFilter.id) ?? null;
+}
+
+function entityButton(type, record) {
+  const id = recordId(record);
+  const label = recordName(record);
+  return `<button class="entity-button" type="button" data-view-scores="${type}" data-record-id="${escapeHtml(id)}" aria-label="View all scores for ${escapeHtml(label)}" title="View all scores for ${escapeHtml(label)}"><span class="cell-primary">${escapeHtml(label)}</span><span class="cell-secondary">${escapeHtml(id)}</span></button>`;
+}
+
+function scoreCountButton(type, record) {
+  const id = recordId(record);
+  const count = entityScoreCount(type, id);
+  return `<button class="score-count-button" type="button" data-view-scores="${type}" data-record-id="${escapeHtml(id)}" aria-label="View ${count} score${count === 1 ? '' : 's'} for ${escapeHtml(recordName(record))}">${count} score${count === 1 ? '' : 's'}</button>`;
 }
 
 function editButton(type, id, label) {
@@ -178,29 +203,64 @@ function render() {
 
 function renderScores() {
   const addButton = '<button class="button button-primary" type="button" data-open-modal="score"><span class="button-plus">+</span> Add score</button>';
+  const filterRecord = scoreFilterRecord();
+  const filter = filterRecord ? state.scoreFilter : null;
+  const filteredScores = filter
+    ? state.scores.filter((score) => score[filter.type] === filterRecord[filter.type === 'model' ? 'model_id' : 'benchmark_id'])
+    : state.scores;
+  const showAllButton = filter
+    ? '<button class="button button-secondary" type="button" data-clear-score-filter>Show all scores</button>'
+    : '';
+  const actions = `<div class="section-actions">${showAllButton}${addButton}</div>`;
+
+  if (filter && filteredScores.length === 0) {
+    const otherType = filter.type === 'model' ? 'benchmark' : 'model';
+    return sectionHeading(`Scores for ${recordName(filterRecord)}`, `No ${otherType} results have been recorded yet.`, actions)
+      + emptyState('↗', `No scores for ${recordName(filterRecord)}`, `Add a score to start building this ${filter.type}’s results.`, 'score', 'Add a score');
+  }
   if (state.scores.length === 0) {
-    return sectionHeading('Scores', 'Compare models on the benchmarks you care about.', addButton)
+    return sectionHeading('Scores', 'Compare models on the benchmarks you care about.', actions)
       + emptyState('↗', 'No scores yet', 'Add a model and a benchmark, then record your first result here.', 'score', 'Add your first score');
   }
 
   const models = new Map(state.models.map((model) => [model.model_id, model]));
   const benchmarks = new Map(state.benchmarks.map((benchmark) => [benchmark.benchmark_id, benchmark]));
-  const rows = state.scores.slice().sort((left, right) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')));
+  const rows = filteredScores.slice().sort((left, right) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')));
+  const showModel = !filter || filter.type !== 'model';
+  const showBenchmark = !filter || filter.type !== 'benchmark';
   const body = rows.map((score) => {
     const model = models.get(score.model);
     const benchmark = benchmarks.get(score.benchmark);
     const source = safeUrl(score.source);
+    const modelCell = showModel ? `<td>${model ? entityButton('model', model) : `<span class="cell-primary">${escapeHtml(score.model)}</span><span class="cell-secondary">Unknown model</span>`}</td>` : '';
+    const benchmarkCell = showBenchmark ? `<td>${benchmark ? entityButton('benchmark', benchmark) : `<span class="cell-primary">${escapeHtml(score.benchmark)}</span><span class="cell-secondary">Unknown benchmark</span>`}</td>` : '';
     return `<tr>
-      <td><span class="cell-primary">${escapeHtml(model ? recordName(model) : score.model)}</span><span class="cell-secondary">${escapeHtml(score.model)}</span></td>
-      <td><span class="cell-primary">${escapeHtml(benchmark ? recordName(benchmark) : score.benchmark)}</span><span class="cell-secondary">${escapeHtml(score.benchmark)}</span></td>
+      ${modelCell}
+      ${benchmarkCell}
       <td><strong class="score-value">${escapeHtml(formatNumber(score.score))}</strong></td>
       <td>${source ? `<a class="source-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">View source ${externalLinkIcon}</a>` : '<span>—</span>'}</td>
       <td>${escapeHtml(formatDate(score.created_at))}</td>
       <td>${editButton('score', score.id, `score ${formatNumber(score.score)}`)}</td>
     </tr>`;
   }).join('');
-  return sectionHeading('Scores', `${state.scores.length} result${state.scores.length === 1 ? '' : 's'} across ${state.models.length} model${state.models.length === 1 ? '' : 's'}.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Benchmark</th><th>Score</th><th>Source</th><th>Recorded</th><th>Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+
+  let title = 'Scores';
+  let description;
+  if (filter?.type === 'model') {
+    title = `Scores for ${recordName(filterRecord)}`;
+    const benchmarkCount = new Set(filteredScores.map((score) => score.benchmark)).size;
+    description = `${filteredScores.length} result${filteredScores.length === 1 ? '' : 's'} across ${benchmarkCount} benchmark${benchmarkCount === 1 ? '' : 's'}.`;
+  } else if (filter?.type === 'benchmark') {
+    title = `Scores for ${recordName(filterRecord)}`;
+    const modelCount = new Set(filteredScores.map((score) => score.model)).size;
+    description = `${filteredScores.length} result${filteredScores.length === 1 ? '' : 's'} across ${modelCount} model${modelCount === 1 ? '' : 's'}.`;
+  } else {
+    const modelCount = new Set(filteredScores.map((score) => score.model)).size;
+    description = `${filteredScores.length} result${filteredScores.length === 1 ? '' : 's'} across ${modelCount} model${modelCount === 1 ? '' : 's'}.`;
+  }
+
+  return sectionHeading(title, description, actions)
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr>${showModel ? '<th>Model</th>' : ''}${showBenchmark ? '<th>Benchmark</th>' : ''}<th>Score</th><th>Source</th><th>Recorded</th><th>Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 function renderModels() {
@@ -213,17 +273,18 @@ function renderModels() {
     const url = safeUrl(model.url);
     const modalities = Array.isArray(model.modalities) ? model.modalities : String(model.modalities ?? '').split(',');
     return `<tr>
-      <td><span class="cell-primary">${escapeHtml(recordName(model))}</span><span class="cell-secondary">${escapeHtml(model.model_id)}</span></td>
+      <td>${entityButton('model', model)}</td>
       <td>${escapeHtml(formatDate(model.date))}</td>
       <td>${escapeHtml(formatNumber(model.total_parameters, true))}</td>
       <td><span class="badge ${model.open_weight ? 'badge-open' : 'badge-closed'}">${model.open_weight ? 'Open weights' : 'Closed'}</span></td>
       <td>${escapeHtml(formatNumber(model.context, true))}</td>
       <td><div class="modality-list">${modalities.filter(Boolean).map((modality) => `<span class="modality">${escapeHtml(modality)}</span>`).join('') || '—'}</div></td>
+      <td>${scoreCountButton('model', model)}</td>
       <td><div class="row-actions">${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Link ${externalLinkIcon}</a>` : '<span>—</span>'}${editButton('model', model.model_id, recordName(model))}</div></td>
     </tr>`;
   }).join('');
-  return sectionHeading('Models', `${state.models.length} model${state.models.length === 1 ? '' : 's'} in the archive.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Released</th><th>Parameters</th><th>Weights</th><th>Context</th><th>Modalities</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return sectionHeading('Models', `${state.models.length} model${state.models.length === 1 ? '' : 's'} in the archive. Select a model to see its benchmark scores.`, addButton)
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Released</th><th>Parameters</th><th>Weights</th><th>Context</th><th>Modalities</th><th>Scores</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderBenchmarks() {
@@ -234,10 +295,10 @@ function renderBenchmarks() {
   }
   const rows = state.benchmarks.slice().sort((left, right) => recordName(left).localeCompare(recordName(right))).map((benchmark) => {
     const url = safeUrl(benchmark.url);
-    return `<tr><td><span class="cell-primary">${escapeHtml(recordName(benchmark))}</span><span class="cell-secondary">${escapeHtml(benchmark.benchmark_id)}</span></td><td>${escapeHtml(formatDate(benchmark.date))}</td><td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Benchmark site ${externalLinkIcon}</a>` : '—'}</td><td>${editButton('benchmark', benchmark.benchmark_id, recordName(benchmark))}</td></tr>`;
+    return `<tr><td>${entityButton('benchmark', benchmark)}</td><td>${escapeHtml(formatDate(benchmark.date))}</td><td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Benchmark site ${externalLinkIcon}</a>` : '—'}</td><td>${scoreCountButton('benchmark', benchmark)}</td><td>${editButton('benchmark', benchmark.benchmark_id, recordName(benchmark))}</td></tr>`;
   }).join('');
-  return sectionHeading('Benchmarks', `${state.benchmarks.length} benchmark${state.benchmarks.length === 1 ? '' : 's'} available for scoring.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Benchmark</th><th>Released</th><th>Link</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return sectionHeading('Benchmarks', `${state.benchmarks.length} benchmark${state.benchmarks.length === 1 ? '' : 's'} available for scoring. Select a benchmark to see its model scores.`, addButton)
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Benchmark</th><th>Released</th><th>Link</th><th>Scores</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderPlots() {
@@ -788,6 +849,7 @@ async function handleScoreSubmit(event, form, modelField, benchmarkField, origin
     const endpoint = editing ? `/api/scores/${encodeURIComponent(original.id)}` : '/api/scores';
     const saved = await apiRequest(endpoint, { method: editing ? 'PUT' : 'POST', body: payload });
     closeModal();
+    if (!editing) state.scoreFilter = null;
     state.activeTab = 'scores';
     await loadState();
     showToast(`Score ${formatNumber(saved.score)} ${editing ? 'updated' : 'saved'}.`);
@@ -814,6 +876,25 @@ document.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-tab]');
   if (tab) {
     state.activeTab = tab.dataset.tab;
+    state.scoreFilter = null;
+    render();
+    return;
+  }
+  const viewScores = event.target.closest('[data-view-scores]');
+  if (viewScores) {
+    const type = viewScores.dataset.viewScores;
+    const id = viewScores.dataset.recordId;
+    const collection = type === 'model' ? 'models' : type === 'benchmark' ? 'benchmarks' : null;
+    const idField = type === 'model' ? 'model_id' : 'benchmark_id';
+    if (collection && state[collection].some((record) => record[idField] === id)) {
+      state.scoreFilter = { type, id };
+      state.activeTab = 'scores';
+      render();
+    }
+    return;
+  }
+  if (event.target.closest('[data-clear-score-filter]')) {
+    state.scoreFilter = null;
     render();
     return;
   }

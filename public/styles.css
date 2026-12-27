@@ -85,6 +85,7 @@ h1 { margin-bottom: 10px; font-size: clamp(32px, 4vw, 47px); line-height: 1.08; 
 .section-heading h2 { margin-bottom: 5px; font-size: 19px; letter-spacing: -.4px; }
 .section-heading p { margin: 0; color: var(--muted); font-size: 13px; }
 .section-heading .button { flex: 0 0 auto; }
+.section-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .table-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -95,6 +96,14 @@ tbody tr:hover { background: rgb(255 255 255 / 2%); }
 td strong { color: var(--text); font-weight: 600; }
 .cell-primary { display: block; color: var(--text); font-weight: 600; }
 .cell-secondary { display: block; margin-top: 4px; color: var(--faint); font-size: 11px; }
+.entity-button { display: block; max-width: 240px; padding: 0; border: 0; border-radius: 3px; color: inherit; background: transparent; text-align: left; }
+.entity-button .cell-primary { transition: color .15s; }
+.entity-button:hover .cell-primary { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.entity-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.entity-button .cell-secondary { overflow-wrap: anywhere; }
+.score-count-button { min-height: 28px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); background: var(--surface-soft); font-size: 11px; white-space: nowrap; }
+.score-count-button:hover { color: var(--accent); border-color: #526b3d; background: rgb(197 242 119 / 6%); }
+.score-count-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .score-value { color: var(--accent) !important; font-size: 16px; font-variant-numeric: tabular-nums; }
 .source-link, .record-link { color: var(--blue); text-decoration: none; }
 .source-link:hover, .record-link:hover { text-decoration: underline; }
@@ -210,6 +219,7 @@ td strong { color: var(--text); font-weight: 600; }
   .tab { padding-right: 11px; padding-left: 11px; }
   .tab-soon { display: none; }
   .section-heading { flex-direction: column; gap: 14px; }
+  .section-actions { justify-content: flex-start; }
   .footer { flex-direction: column; gap: 7px; }
   .modal-backdrop { padding: 10px; align-items: flex-end; }
   .modal { max-height: calc(100vh - 20px); border-radius: 16px; }

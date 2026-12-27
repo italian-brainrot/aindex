@@ -5,6 +5,7 @@ A local-first database and web UI for language models and their benchmark scores
 ## What is included
 
 - **Scores, Models, and Benchmarks tabs** with searchable tables and summary counts.
+- **Clickable model and benchmark names** open filtered score views: model results are grouped by benchmark, and benchmark results include every model. Score counts and multiple sources are preserved.
 - **Add and edit dialogs** for models, benchmarks, and scores, with row-level Edit actions and compact parameter counts such as `4B`, `700M`, and `1.5T`.
 - **Fuzzy comboboxes** for choosing existing models and benchmarks. Matching ignores capitalization, punctuation, diacritics, and letter/number spacing differences, and also handles common typos and adjacent transpositions.
 - **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating or renaming to a different entry.
@@ -36,9 +37,10 @@ Configuration is available through environment variables:
 | `HOST` | `0.0.0.0` | Listen address |
 | `AINDEX_DATA_DIR` | `./data` | Directory containing the JSONL files |
 
-Run the automated tests with:
+The app itself has no runtime dependencies. Install the development dependency and run the automated API and UI tests with:
 
 ```bash
+npm install
 npm test
 ```
 
@@ -106,6 +108,7 @@ In the UI and API, `total_parameters` and `active_parameters` accept either numb
 3. Select an existing entry from the fuzzy list. The selected canonical ID is sent to the API.
 4. Enter the score and, optionally, its source URL.
 5. Use **Edit** on any table row to change its details. Score dialogs are prefilled with the existing model, benchmark, value, and source; model and benchmark dialogs retain their canonical IDs when names change.
+6. Click a model or benchmark name (or its score count) to see only its related results. Model views show benchmark scores; benchmark views show model scores. Use **Show all scores** to clear the filter.
 
 The create-model and create-benchmark forms also search existing entries as you type. If a name is already present, creation is blocked. If it is very similar to an existing entry, select the existing entry or explicitly confirm that it is different.
 
