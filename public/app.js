@@ -644,9 +644,6 @@ document.addEventListener('click', (event) => {
 });
 
 document.querySelector('#api-button').addEventListener('click', () => openModal('api'));
-modalRoot.addEventListener('click', (event) => {
-  if (event.target.classList.contains('modal-backdrop')) closeModal();
-});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && state.modal && !event.defaultPrevented) closeModal();
 });
