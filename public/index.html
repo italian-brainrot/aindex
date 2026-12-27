@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A local, searchable database of language models and benchmark scores." />
+    <title>aindex — model intelligence archive</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="aindex home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M7 23 15.8 6 25 23M11 17h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="7" r="2" fill="currentColor"/></svg>
+          </span>
+          <span>aindex<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-actions">
+          <span class="storage-status" id="storage-status"><span class="status-dot"></span>Local JSONL</span>
+          <button class="button button-quiet" id="api-button" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            API docs
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <section class="intro">
+          <div>
+            <p class="eyebrow">MODEL INTELLIGENCE ARCHIVE</p>
+            <h1>Every model. Every score.</h1>
+            <p class="intro-copy">A shared, searchable home for the numbers that matter.</p>
+          </div>
+          <div class="intro-actions" aria-label="Add records">
+            <button class="button button-secondary" type="button" data-open-modal="benchmark">
+              <span class="button-plus">+</span> Add benchmark
+            </button>
+            <button class="button button-secondary" type="button" data-open-modal="model">
+              <span class="button-plus">+</span> Add model
+            </button>
+            <button class="button button-primary" type="button" data-open-modal="score">
+              <span class="button-plus">+</span> Add score
+            </button>
+          </div>
+        </section>
+
+        <section class="stats-grid" aria-label="Database summary">
+          <article class="stat-card">
+            <div class="stat-label"><span class="stat-icon stat-icon-model" aria-hidden="true">◇</span> Models</div>
+            <strong id="stat-models">—</strong>
+            <span class="stat-caption">in the archive</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label"><span class="stat-icon stat-icon-benchmark" aria-hidden="true">⌁</span> Benchmarks</div>
+            <strong id="stat-benchmarks">—</strong>
+            <span class="stat-caption">to compare against</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label"><span class="stat-icon stat-icon-score" aria-hidden="true">↗</span> Scores</div>
+            <strong id="stat-scores">—</strong>
+            <span class="stat-caption">results recorded</span>
+          </article>
+        </section>
+
+        <nav class="tabbar" aria-label="Database sections">
+          <button class="tab is-active" type="button" data-tab="scores">Scores <span class="tab-count" id="tab-count-scores">0</span></button>
+          <button class="tab" type="button" data-tab="models">Models <span class="tab-count" id="tab-count-models">0</span></button>
+          <button class="tab" type="button" data-tab="benchmarks">Benchmarks <span class="tab-count" id="tab-count-benchmarks">0</span></button>
+          <button class="tab" type="button" data-tab="plots">Plots <span class="tab-soon">Soon</span></button>
+        </nav>
+
+        <section class="tab-content" id="tab-content" aria-live="polite">
+          <div class="loading-state"><span class="spinner"></span> Loading your archive…</div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>aindex / local-first model intelligence</span>
+        <span>JSONL storage · no account required</span>
+      </footer>
+    </div>
+
+    <div id="modal-root"></div>
+    <div class="toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
