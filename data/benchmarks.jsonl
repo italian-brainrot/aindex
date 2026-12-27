@@ -107,3 +107,16 @@
 {"benchmark_id":"aime-2025","name":"AIME 2025","date":null,"url":null}
 {"benchmark_id":"terminal-bench-2-0","name":"Terminal-Bench 2.0","date":null,"url":"https://huggingface.co/datasets/zai-org/terminal-bench-2-verified"}
 {"benchmark_id":"patcheval-verified","name":"PatchEval-Verified","date":null,"url":"https://github.com/bytedance/PatchEval"}
+{"benchmark_id":"mmbench-en","name":"MMBench-EN","date":null,"url":null}
+{"benchmark_id":"arc-challenge","name":"ARC-Challenge","date":null,"url":null}
+{"benchmark_id":"bbh","name":"BBH","date":null,"url":null}
+{"benchmark_id":"gsm-8-k","name":"GSM8K","date":null,"url":null}
+{"benchmark_id":"humaneval","name":"HumanEval+","date":null,"url":null}
+{"benchmark_id":"mmlu","name":"MMLU","date":null,"url":null}
+{"benchmark_id":"jev-decisions","name":"Jev-Decisions","date":null,"url":null}
+{"benchmark_id":"livecodebench-16-k","name":"LiveCodeBench (16K)","date":null,"url":null}
+{"benchmark_id":"olmocr-bench","name":"olmOCR-Bench","date":null,"url":null}
+{"benchmark_id":"hr-bench-4-k","name":"HR-Bench-4K","date":null,"url":null}
+{"benchmark_id":"zoombench","name":"ZoomBench","date":null,"url":null}
+{"benchmark_id":"vstar","name":"vstar","date":null,"url":null}
+{"benchmark_id":"math-500","name":"MATH-500","date":null,"url":null}
