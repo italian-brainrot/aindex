@@ -1,0 +1,109 @@
+{"benchmark_id":"mmlu-pro","name":"MMLU-Pro","date":1780444800,"url":"https://github.com/TIGER-AI-Lab/MMLU-Pro"}
+{"benchmark_id":"mmlu-redux","name":"MMLU-Redux","date":null,"url":null}
+{"benchmark_id":"c-eval","name":"C-Eval","date":null,"url":null}
+{"benchmark_id":"supergpqa","name":"SuperGPQA","date":null,"url":null}
+{"benchmark_id":"gpqa-diamond","name":"GPQA Diamond","date":null,"url":null}
+{"benchmark_id":"ifeval","name":"IFEval","date":null,"url":null}
+{"benchmark_id":"ifbench","name":"IFBench","date":null,"url":null}
+{"benchmark_id":"multichallenge","name":"MultiChallenge","date":null,"url":null}
+{"benchmark_id":"aa-lcr","name":"AA-LCR","date":null,"url":null}
+{"benchmark_id":"longbench-v-2","name":"LongBench v2","date":null,"url":null}
+{"benchmark_id":"hmmt-feb-25","name":"HMMT Feb 25","date":null,"url":null}
+{"benchmark_id":"hmmt-nov-25","name":"HMMT Nov 25","date":null,"url":null}
+{"benchmark_id":"livecodebench-v-6","name":"LiveCodeBench v6","date":null,"url":null}
+{"benchmark_id":"ojbench","name":"OJBench","date":null,"url":null}
+{"benchmark_id":"bfcl-v-4","name":"BFCL-V4","date":null,"url":null}
+{"benchmark_id":"tau-2-bench","name":"TAU2-Bench","date":null,"url":null}
+{"benchmark_id":"vita-bench","name":"VITA-Bench","date":null,"url":null}
+{"benchmark_id":"deepplanning","name":"DeepPlanning","date":null,"url":null}
+{"benchmark_id":"mmmlu","name":"MMMLU","date":null,"url":null}
+{"benchmark_id":"mmlu-prox","name":"MMLU-ProX","date":null,"url":null}
+{"benchmark_id":"nova-63","name":"NOVA-63","date":null,"url":null}
+{"benchmark_id":"include","name":"INCLUDE","date":null,"url":null}
+{"benchmark_id":"global-piqa","name":"Global PIQA","date":null,"url":null}
+{"benchmark_id":"polymath","name":"PolyMATH","date":null,"url":null}
+{"benchmark_id":"wmt-24","name":"WMT24++","date":null,"url":null}
+{"benchmark_id":"maxife","name":"MAXIFE","date":null,"url":null}
+{"benchmark_id":"mmmu","name":"MMMU","date":null,"url":null}
+{"benchmark_id":"mmmu-pro","name":"MMMU-Pro","date":null,"url":null}
+{"benchmark_id":"mathvision","name":"MathVision","date":null,"url":null}
+{"benchmark_id":"mathvista-mini","name":"Mathvista(mini)","date":null,"url":null}
+{"benchmark_id":"we-math","name":"We-Math","date":null,"url":null}
+{"benchmark_id":"dynamath","name":"DynaMath","date":null,"url":null}
+{"benchmark_id":"zerobench","name":"ZEROBench","date":null,"url":null}
+{"benchmark_id":"zerobench-sub","name":"ZEROBench_sub","date":null,"url":null}
+{"benchmark_id":"vlmsareblind","name":"VlmsAreBlind","date":null,"url":null}
+{"benchmark_id":"babyvision-with-ci","name":"BabyVision (with CI)","date":null,"url":null}
+{"benchmark_id":"babyvision-without-ci","name":"BabyVision (without CI)","date":null,"url":null}
+{"benchmark_id":"realworldqa","name":"RealWorldQA","date":null,"url":null}
+{"benchmark_id":"mmstar","name":"MMStar","date":null,"url":null}
+{"benchmark_id":"mmbenchen-dev-v-1-1","name":"MMBenchEN-DEV-v1.1","date":null,"url":null}
+{"benchmark_id":"simplevqa","name":"SimpleVQA","date":null,"url":null}
+{"benchmark_id":"hallusionbench","name":"HallusionBench","date":null,"url":null}
+{"benchmark_id":"omnidocbench-1-5","name":"OmniDocBench1.5","date":null,"url":null}
+{"benchmark_id":"charxiv-rq","name":"CharXiv(RQ)","date":null,"url":null}
+{"benchmark_id":"mmlongbench-doc","name":"MMLongBench-Doc","date":null,"url":null}
+{"benchmark_id":"cc-ocr","name":"CC-OCR","date":null,"url":null}
+{"benchmark_id":"ai-2-d-test","name":"AI2D_TEST","date":null,"url":null}
+{"benchmark_id":"ocrbench","name":"OCRBench","date":null,"url":null}
+{"benchmark_id":"erqa","name":"ERQA","date":null,"url":null}
+{"benchmark_id":"countbench","name":"CountBench","date":null,"url":null}
+{"benchmark_id":"refcoco-avg","name":"RefCOCO(avg)","date":null,"url":null}
+{"benchmark_id":"embspatialbench","name":"EmbSpatialBench","date":null,"url":null}
+{"benchmark_id":"refspatialbench","name":"RefSpatialBench","date":null,"url":null}
+{"benchmark_id":"lingoqa","name":"LingoQA","date":null,"url":null}
+{"benchmark_id":"hypersim","name":"Hypersim","date":null,"url":null}
+{"benchmark_id":"nuscene","name":"Nuscene","date":null,"url":null}
+{"benchmark_id":"videomme-w-sub","name":"VideoMME(w sub.)","date":null,"url":null}
+{"benchmark_id":"videomme-w-o-sub","name":"VideoMME(w/o sub.)","date":null,"url":null}
+{"benchmark_id":"videommmu","name":"VideoMMMU","date":null,"url":null}
+{"benchmark_id":"mlvu","name":"MLVU","date":null,"url":null}
+{"benchmark_id":"mvbench","name":"MVBench","date":null,"url":null}
+{"benchmark_id":"lvbench","name":"LVBench","date":null,"url":null}
+{"benchmark_id":"mmvu","name":"MMVU","date":null,"url":null}
+{"benchmark_id":"screenspot-pro","name":"ScreenSpot Pro","date":null,"url":null}
+{"benchmark_id":"osworld-verified","name":"OSWorld-Verified","date":null,"url":null}
+{"benchmark_id":"androidworld","name":"AndroidWorld","date":null,"url":null}
+{"benchmark_id":"tir-bench-with-ci","name":"TIR-Bench (with CI)","date":null,"url":null}
+{"benchmark_id":"tir-bench-without-ci","name":"TIR-Bench (without CI)","date":null,"url":null}
+{"benchmark_id":"v-with-ci","name":"V* (with CI)","date":null,"url":null}
+{"benchmark_id":"v-without-ci","name":"V* (without CI)","date":null,"url":null}
+{"benchmark_id":"slake","name":"SLAKE","date":null,"url":null}
+{"benchmark_id":"pmc-vqa","name":"PMC-VQA","date":null,"url":null}
+{"benchmark_id":"medxpertqa-mm","name":"MedXpertQA-MM","date":null,"url":null}
+{"benchmark_id":"browsecomp","name":"BrowseComp","date":null,"url":null}
+{"benchmark_id":"xbench-ds-2510","name":"XBench-DS-2510","date":null,"url":null}
+{"benchmark_id":"seal-0","name":"Seal0","date":null,"url":null}
+{"benchmark_id":"gaia","name":"GAIA","date":null,"url":null}
+{"benchmark_id":"scicode","name":"SciCode","date":null,"url":null}
+{"benchmark_id":"mle-lite","name":"MLE-Lite","date":null,"url":null}
+{"benchmark_id":"frontierscience-research","name":"FrontierScience-Research","date":null,"url":null}
+{"benchmark_id":"mattools","name":"MatTools","date":null,"url":null}
+{"benchmark_id":"tau-3-bench","name":"TAU3-Bench","date":null,"url":null}
+{"benchmark_id":"vita-bench-2-0","name":"VitaBench 2.0","date":null,"url":null}
+{"benchmark_id":"mcp-atlas","name":"MCP-Atlas","date":null,"url":null}
+{"benchmark_id":"enterpriseops-gym","name":"EnterpriseOps-Gym","date":null,"url":null}
+{"benchmark_id":"claweval-en","name":"ClawEval-EN","date":null,"url":null}
+{"benchmark_id":"swebbench","name":"SWebBench","date":null,"url":null}
+{"benchmark_id":"pagentbench","name":"PAgentBench","date":null,"url":null}
+{"benchmark_id":"swe-pro","name":"SWE-bench Pro","date":null,"url":"https://github.com/laude-institute/harbor-datasets"}
+{"benchmark_id":"swe-verified","name":"SWE-bench Verified","date":null,"url":"https://github.com/laude-institute/harbor-datasets"}
+{"benchmark_id":"swe-multilingual","name":"SWE Multilingual","date":null,"url":null}
+{"benchmark_id":"gaokao-2026","name":"Gaokao 2026","date":null,"url":null}
+{"benchmark_id":"aime-2026","name":"AIME 2026","date":null,"url":null}
+{"benchmark_id":"hmmt-feb-26","name":"HMMT Feb 26","date":null,"url":null}
+{"benchmark_id":"imo-answerbench","name":"IMO-AnswerBench","date":null,"url":null}
+{"benchmark_id":"aa-lcr-v-1-1","name":"AA-LCR v1.1","date":null,"url":null}
+{"benchmark_id":"graphwalks-bfs-256-k-f-1","name":"Graphwalks bfs 256k f1","date":null,"url":null}
+{"benchmark_id":"graphwalks-bfs-1-m-f-1","name":"Graphwalks bfs 1m f1","date":null,"url":null}
+{"benchmark_id":"openai-mrcr-v-2-256-k-512-k","name":"Openai_MRCR v2 256k-512k","date":null,"url":null}
+{"benchmark_id":"openai-mrcr-v-2-512-k-1-m","name":"Openai_MRCR v2 512k-1M","date":null,"url":null}
+{"benchmark_id":"hle-w-o-tools","name":"HLE (w/o tools)","date":null,"url":null}
+{"benchmark_id":"hle-w-tools","name":"HLE (w tools)","date":null,"url":null}
+{"benchmark_id":"gpqa","name":"GPQA","date":null,"url":null}
+{"benchmark_id":"gdpval","name":"GDPval","date":null,"url":null}
+{"benchmark_id":"tau-3-bench-banking","name":"τ³-Bench Banking","date":null,"url":null}
+{"benchmark_id":"terminal-bench-2-1","name":"Terminal-Bench 2.1","date":null,"url":null}
+{"benchmark_id":"aime-2025","name":"AIME 2025","date":null,"url":null}
+{"benchmark_id":"terminal-bench-2-0","name":"Terminal-Bench 2.0","date":null,"url":"https://huggingface.co/datasets/zai-org/terminal-bench-2-verified"}
+{"benchmark_id":"patcheval-verified","name":"PatchEval-Verified","date":null,"url":"https://github.com/bytedance/PatchEval"}
