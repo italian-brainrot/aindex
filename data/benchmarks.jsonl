@@ -120,3 +120,21 @@
 {"benchmark_id":"zoombench","name":"ZoomBench","date":null,"url":null}
 {"benchmark_id":"vstar","name":"vstar","date":null,"url":null}
 {"benchmark_id":"math-500","name":"MATH-500","date":null,"url":null}
+{"benchmark_id":"rolebench","name":"RoleBench","date":null,"url":"https://github.com/InteractiveNLP-Team/RoleLLM-public"}
+{"benchmark_id":"rolemrc","name":"RoleMRC","date":null,"url":"https://github.com/LuJunru/RoleMRC"}
+{"benchmark_id":"eq-bench-v-3","name":"EQ-Bench v3","date":null,"url":"https://eqbench.com/eqbench3.html"}
+{"benchmark_id":"brevity-benchmark","name":"Brevity Benchmark","date":null,"url":null}
+{"benchmark_id":"bfcl-v-3","name":"BFCL-v3","date":null,"url":"https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"}
+{"benchmark_id":"when-2-call-multi-turn","name":"When2Call Multi-Turn","date":null,"url":null}
+{"benchmark_id":"toolsandbox","name":"ToolSandbox","date":null,"url":"https://github.com/apple-aiml-research/ToolSandbox"}
+{"benchmark_id":"iheval","name":"IHEval","date":null,"url":"https://github.com/ytyz1307zzh/IHEval"}
+{"benchmark_id":"agentif","name":"AgentIF","date":null,"url":"https://agentif.github.io/"}
+{"benchmark_id":"structeval-t","name":"StructEval-T","date":null,"url":"https://structeval.github.io/"}
+{"benchmark_id":"inverseifeval","name":"InverseIFEval","date":null,"url":"https://arxiv.org/abs/2509.04292"}
+{"benchmark_id":"ruler-64-k","name":"RULER (64K)","date":null,"url":"https://github.com/NVIDIA/RULER"}
+{"benchmark_id":"longmemeval","name":"LongMemEval","date":null,"url":"https://github.com/xiaowu0162/LongMemEval"}
+{"benchmark_id":"longbench-v-2-48-k","name":"LongBench v2 (48K)","date":null,"url":"https://longbench2.github.io/"}
+{"benchmark_id":"sysbench","name":"SysBench","date":null,"url":"https://github.com/PKU-Baichuan-MLSystemLab/SysBench"}
+{"benchmark_id":"garage","name":"GaRAGe","date":null,"url":"https://github.com/amazon-science/GaRAGe"}
+{"benchmark_id":"ragtruth","name":"RAGTruth","date":null,"url":"https://github.com/ParticleMedia/RAGTruth"}
+{"benchmark_id":"relytoolbench","name":"RelyToolBench","date":null,"url":"https://github.com/X-LANCE/ToolHallucination"}
