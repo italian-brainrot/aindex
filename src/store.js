@@ -8,6 +8,7 @@ import {
   slugifyName,
   SIMILAR_NAME_THRESHOLD,
 } from '../shared/fuzzy.js';
+import { parseCompactNumber } from '../shared/numbers.js';
 
 export class StoreError extends Error {
   constructor(status, code, message, details = {}) {
@@ -34,12 +35,17 @@ function cleanString(value, field, { required = false } = {}) {
   return result;
 }
 
-function optionalNumber(value, field, { integer = false, nonNegative = false } = {}) {
+function optionalNumber(value, field, { integer = false, nonNegative = false, compact = false } = {}) {
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) return null;
   if (typeof value !== 'number' && typeof value !== 'string') {
     throw new StoreError(400, 'VALIDATION_ERROR', `${field} must be a finite number.`);
   }
-  const number = typeof value === 'number' ? value : Number(value);
+  let number;
+  try {
+    number = compact ? parseCompactNumber(value) : Number(value);
+  } catch (error) {
+    throw new StoreError(400, 'VALIDATION_ERROR', `${field} ${error.message}`);
+  }
   if (!Number.isFinite(number)) {
     throw new StoreError(400, 'VALIDATION_ERROR', `${field} must be a finite number.`);
   }
@@ -215,10 +221,12 @@ export class IndexStore {
         total_parameters: optionalNumber(input.total_parameters, 'total_parameters', {
           integer: true,
           nonNegative: true,
+          compact: true,
         }),
         active_parameters: optionalNumber(input.active_parameters, 'active_parameters', {
           integer: true,
           nonNegative: true,
+          compact: true,
         }),
         memory_gb: optionalNumber(input.memory_gb, 'memory_gb', { nonNegative: true }),
         context: optionalNumber(input.context, 'context', { integer: true, nonNegative: true }),

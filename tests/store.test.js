@@ -46,6 +46,30 @@ test('models and benchmarks are validated, canonicalized, and persisted as JSONL
   assert.deepEqual(await reloaded.getState(), await store.getState());
 });
 
+test('parameter counts accept compact suffixes and reject invalid counts', async (t) => {
+  const { store } = await makeStore(t);
+  const model = await store.createModel({
+    name: 'Compact Model',
+    total_parameters: '4B',
+    active_parameters: '1.5m',
+  });
+  assert.equal(model.total_parameters, 4e9);
+  assert.equal(model.active_parameters, 1.5e6);
+
+  await expectStoreError(store.createModel({
+    name: 'Another Model',
+    total_parameters: '4Q',
+  }), 'VALIDATION_ERROR');
+  await expectStoreError(store.createModel({
+    name: 'Another Model',
+    total_parameters: '-4B',
+  }), 'VALIDATION_ERROR');
+  await expectStoreError(store.createModel({
+    name: 'Another Model',
+    total_parameters: '0.5',
+  }), 'VALIDATION_ERROR');
+});
+
 test('duplicate names are rejected even when typed differently', async (t) => {
   const { store } = await makeStore(t);
   await store.createModel({ name: 'GPT-4' });

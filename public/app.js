@@ -5,6 +5,7 @@ import {
   recordName,
   SIMILAR_NAME_THRESHOLD,
 } from '/shared/fuzzy.js';
+import { parseCompactNumber } from '/shared/numbers.js';
 
 const state = {
   models: [],
@@ -384,7 +385,16 @@ function openModal(type) {
       inputName: 'name',
       help: 'Search existing entries first. Punctuation and capitalization are ignored when matching.',
     });
-    const details = isModel ? `<div class="field"><label for="model-date">Release date</label><input id="model-date" name="date" type="date"></div><div class="field"><label for="model-url">Model URL</label><input id="model-url" name="url" type="url" placeholder="https://huggingface.co/…"></div><div class="field"><label for="model-total-parameters">Total parameters</label><input id="model-total-parameters" name="total_parameters" type="number" min="0" step="1" placeholder="7000000000"></div><div class="field"><label for="model-active-parameters">Active parameters</label><input id="model-active-parameters" name="active_parameters" type="number" min="0" step="1" placeholder="Optional"></div><div class="field"><label for="model-memory">Memory (GB)</label><input id="model-memory" name="memory_gb" type="number" min="0" step="any" placeholder="Optional"></div><div class="field"><label for="model-context">Context length</label><input id="model-context" name="context" type="number" min="0" step="1" placeholder="128000"></div><div class="field field-full"><label for="model-modalities">Modalities</label><input id="model-modalities" name="modalities" type="text" placeholder="text, image, audio"><p class="field-help">Comma-separated inputs accepted by the model.</p></div><label class="checkbox-row full-row"><input name="open_weight" type="checkbox"> Open weights</label>` : `<div class="field"><label for="benchmark-date">Release date</label><input id="benchmark-date" name="date" type="date"></div><div class="field"><label for="benchmark-url">Benchmark URL</label><input id="benchmark-url" name="url" type="url" placeholder="https://example.com/benchmark"></div>`;
+    const details = isModel ? `
+      <div class="field"><label for="model-date">Release date</label><input id="model-date" name="date" type="date"></div>
+      <div class="field"><label for="model-url">Model URL</label><input id="model-url" name="url" type="url" placeholder="https://huggingface.co/…"></div>
+      <div class="field"><label for="model-total-parameters">Total parameters</label><input id="model-total-parameters" name="total_parameters" type="text" placeholder="4B"><p class="field-help">Use a number or a K, M, B, or T suffix, such as 4B or 1.5T.</p></div>
+      <div class="field"><label for="model-active-parameters">Active parameters</label><input id="model-active-parameters" name="active_parameters" type="text" placeholder="4B"><p class="field-help">Optional; enter it in the same format as total parameters.</p></div>
+      <div class="field"><label for="model-memory">Memory (GB)</label><input id="model-memory" name="memory_gb" type="number" min="0" step="any" placeholder="Optional"></div>
+      <div class="field"><label for="model-context">Context length</label><input id="model-context" name="context" type="number" min="0" step="1" placeholder="128000"></div>
+      <div class="field field-full"><label for="model-modalities">Modalities</label><input id="model-modalities" name="modalities" type="text" placeholder="text, image, audio"><p class="field-help">Comma-separated inputs accepted by the model.</p></div>
+      <label class="checkbox-row full-row"><input name="open_weight" type="checkbox"> Open weights</label>
+    ` : `<div class="field"><label for="benchmark-date">Release date</label><input id="benchmark-date" name="date" type="date"></div><div class="field"><label for="benchmark-url">Benchmark URL</label><input id="benchmark-url" name="url" type="url" placeholder="https://example.com/benchmark"></div>`;
     modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader(title, description)}<form class="modal-form" id="record-form"><div class="form-grid">${nameField}${details}</div><div class="similar-confirm" data-similar-confirm hidden><label><input name="confirm_similar" type="checkbox"> This is a different ${isModel ? 'model' : 'benchmark'}; I’ve checked the similar entries.</label></div>${formErrorMarkup()}${modalActions(`Create ${type}`)}</form></section></div>`;
     setupEntityForm(type);
   } else if (type === 'score') {
@@ -417,9 +427,20 @@ function clearFormError(form) {
   if (box) box.hidden = true;
 }
 
-function numberOrNull(form, name) {
+function numberOrNull(form, name, { compact = false, integer = false, label = name } = {}) {
   const value = form.elements[name]?.value;
-  return value === undefined || value === '' ? null : Number(value);
+  if (value === undefined || value.trim() === '') return null;
+
+  let number;
+  try {
+    number = compact ? parseCompactNumber(value) : Number(value);
+  } catch (error) {
+    throw new Error(`${label} ${error.message}`);
+  }
+  if (!Number.isFinite(number)) throw new Error(`${label} must be a finite number.`);
+  if (integer && !Number.isInteger(number)) throw new Error(`${label} must be a whole number.`);
+  if (number < 0) throw new Error(`${label} must not be negative.`);
+  return number;
 }
 
 function updateEntityForm(type, field, form) {
@@ -490,21 +511,34 @@ async function handleEntitySubmit(event, type, field, form) {
     return showFormError(form, new Error('A very similar entry already exists. Select it, or confirm that this is a different entry.'));
   }
 
-  const payload = {
-    name,
-    date: form.elements.date?.value || null,
-    url: form.elements.url?.value || null,
-    confirm_similar: form.elements.confirm_similar.checked,
-  };
-  if (isModel) {
-    Object.assign(payload, {
-      open_weight: form.elements.open_weight.checked,
-      total_parameters: numberOrNull(form, 'total_parameters'),
-      active_parameters: numberOrNull(form, 'active_parameters'),
-      memory_gb: numberOrNull(form, 'memory_gb'),
-      context: numberOrNull(form, 'context'),
-      modalities: form.elements.modalities.value,
-    });
+  let payload;
+  try {
+    payload = {
+      name,
+      date: form.elements.date?.value || null,
+      url: form.elements.url?.value || null,
+      confirm_similar: form.elements.confirm_similar.checked,
+    };
+    if (isModel) {
+      Object.assign(payload, {
+        open_weight: form.elements.open_weight.checked,
+        total_parameters: numberOrNull(form, 'total_parameters', {
+          compact: true,
+          integer: true,
+          label: 'Total parameters',
+        }),
+        active_parameters: numberOrNull(form, 'active_parameters', {
+          compact: true,
+          integer: true,
+          label: 'Active parameters',
+        }),
+        memory_gb: numberOrNull(form, 'memory_gb', { label: 'Memory (GB)' }),
+        context: numberOrNull(form, 'context', { integer: true, label: 'Context length' }),
+        modalities: form.elements.modalities.value,
+      });
+    }
+  } catch (error) {
+    return showFormError(form, error);
   }
 
   const submit = form.querySelector('[type="submit"]');

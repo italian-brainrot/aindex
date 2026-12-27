@@ -5,7 +5,7 @@ A local-first database and web UI for language models and their benchmark scores
 ## What is included
 
 - **Scores, Models, and Benchmarks tabs** with searchable tables and summary counts.
-- **Add-record dialogs** for models, benchmarks, and scores.
+- **Add-record dialogs** for models, benchmarks, and scores, with compact parameter counts such as `4B`, `700M`, and `1.5T`.
 - **Fuzzy comboboxes** for choosing existing models and benchmarks. Matching ignores capitalization, punctuation, diacritics, and letter/number spacing differences, and also handles common typos and adjacent transpositions.
 - **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating a different entry.
 - **A Plots tab** with an intentionally empty placeholder. Intelligence-over-time and parameter-count plots can be added later without changing the data model.
@@ -70,6 +70,8 @@ Local data files are intentionally gitignored. Each non-empty line is one JSON o
 ```
 
 `model_id` is a canonical slug derived from the name (or from an explicitly supplied `model_id`). `name` is the display name. `date` is a Unix timestamp in seconds; ISO date strings are accepted by the API and converted. Numeric metadata fields are nullable. `modalities` is an array.
+
+In the UI and API, `total_parameters` and `active_parameters` accept either numbers or compact strings with a `K` (thousand), `M` (million), `B` (billion), or `T` (trillion) suffix. Suffixes are case-insensitive and decimals are supported, so `4B`, `4m`, and `1.5T` are valid. Values are stored as numbers.
 
 ### Benchmarks
 
@@ -142,7 +144,7 @@ curl -X POST http://localhost:3000/api/models \
   }'
 ```
 
-`name` is required. For a minimal request, `model_id` can be used instead of `name`. The optional model fields are `date`, `url`, `open_weight`, `total_parameters`, `active_parameters`, `memory_gb`, `context`, and `modalities` (an array or comma-separated string).
+`name` is required. For a minimal request, `model_id` can be used instead of `name`. The optional model fields are `date`, `url`, `open_weight`, `total_parameters`, `active_parameters`, `memory_gb`, `context`, and `modalities` (an array or comma-separated string). Parameter counts also accept compact strings such as `"total_parameters": "4B"`.
 
 ### Create a benchmark
 
@@ -205,6 +207,7 @@ server.js             Process entry point
 src/server.js         HTTP routing, JSON API, and static assets
 src/store.js          Validation, canonical IDs, and JSONL persistence
 shared/fuzzy.js       Matching shared by browser and server
+shared/numbers.js     Compact number parsing shared by browser and server
 public/               Native HTML, CSS, and browser JavaScript
 tests/                Node test-runner coverage
 ```

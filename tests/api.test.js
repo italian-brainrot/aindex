@@ -39,10 +39,17 @@ test('HTTP API supports the complete add-data workflow and static app assets', a
   const model = await request(baseUrl, '/api/models', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'GPT-4', open_weight: true }),
+    body: JSON.stringify({
+      name: 'GPT-4',
+      open_weight: true,
+      total_parameters: '4B',
+      active_parameters: '1.5m',
+    }),
   });
   assert.equal(model.response.status, 201);
   assert.equal(model.body.model_id, 'gpt-4');
+  assert.equal(model.body.total_parameters, 4e9);
+  assert.equal(model.body.active_parameters, 1.5e6);
 
   const benchmark = await request(baseUrl, '/api/benchmarks', {
     method: 'POST',
