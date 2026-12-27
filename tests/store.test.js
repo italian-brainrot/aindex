@@ -156,3 +156,103 @@ test('canonical IDs also match punctuation variants', async (t) => {
   });
   assert.equal(score.model, 'custom-model');
 });
+
+test('existing records can be edited and persisted with stable IDs', async (t) => {
+  const { store, dataDir } = await makeStore(t);
+  const model = await store.createModel({
+    name: 'Alpha',
+    total_parameters: '4B',
+    active_parameters: '2B',
+    open_weight: true,
+    modalities: ['text', 'image'],
+  });
+  await store.createModel({ name: 'Beta' });
+  const benchmark = await store.createBenchmark({ name: 'MMLU', url: 'https://example.com/mmlu' });
+  const otherBenchmark = await store.createBenchmark({ name: 'GPQA' });
+  const score = await store.createScore({
+    model: model.model_id,
+    benchmark: benchmark.benchmark_id,
+    score: 80,
+    source: 'https://example.com/result',
+  });
+
+  const updatedModel = await store.updateModel(model.model_id, {
+    name: 'Alpha Renamed',
+    total_parameters: '8B',
+    url: null,
+  });
+  assert.equal(updatedModel.model_id, model.model_id);
+  assert.equal(updatedModel.name, 'Alpha Renamed');
+  assert.equal(updatedModel.total_parameters, 8e9);
+  assert.equal(updatedModel.active_parameters, 2e9);
+  assert.equal(updatedModel.open_weight, true);
+  assert.deepEqual(updatedModel.modalities, ['text', 'image']);
+  assert.equal(updatedModel.url, null);
+
+  const updatedBenchmark = await store.updateBenchmark(benchmark.benchmark_id, {
+    name: 'MMLU Renamed',
+    date: null,
+  });
+  assert.equal(updatedBenchmark.benchmark_id, benchmark.benchmark_id);
+  assert.equal(updatedBenchmark.name, 'MMLU Renamed');
+  assert.equal(updatedBenchmark.url, 'https://example.com/mmlu');
+
+  const updatedScore = await store.updateScore(score.id, {
+    benchmark: otherBenchmark.benchmark_id,
+    score: 91.5,
+    source: null,
+  });
+  assert.equal(updatedScore.id, score.id);
+  assert.equal(updatedScore.model, model.model_id);
+  assert.equal(updatedScore.benchmark, otherBenchmark.benchmark_id);
+  assert.equal(updatedScore.score, 91.5);
+  assert.equal(updatedScore.source, '');
+  assert.equal(updatedScore.created_at, score.created_at);
+
+  const partialScore = await store.updateScore(score.id, { value: 92 });
+  assert.equal(partialScore.score, 92);
+  assert.equal(partialScore.benchmark, otherBenchmark.benchmark_id);
+
+  const reloaded = new IndexStore(dataDir);
+  await reloaded.init();
+  assert.deepEqual(await reloaded.getState(), await store.getState());
+  const modelLines = await readFile(path.join(dataDir, 'models.jsonl'), 'utf8');
+  assert.equal(modelLines.trim().split('\n').length, 2);
+});
+
+test('edit validation excludes the current record and rejects collisions', async (t) => {
+  const { store } = await makeStore(t);
+  const firstModel = await store.createModel({ name: 'Alpha' });
+  const secondModel = await store.createModel({ name: 'Beta' });
+  const firstBenchmark = await store.createBenchmark({ name: 'MMLU' });
+  const secondBenchmark = await store.createBenchmark({ name: 'GPQA' });
+
+  const unchanged = await store.updateModel(firstModel.model_id, { name: 'Alpha' });
+  assert.equal(unchanged.name, 'Alpha');
+  await expectStoreError(store.updateModel(secondModel.model_id, { name: 'alpha' }), 'DUPLICATE_MODEL');
+  await expectStoreError(store.updateModel(firstModel.model_id, { model_id: 'different-id' }), 'VALIDATION_ERROR');
+  await expectStoreError(store.updateModel(firstModel.model_id, { name: null }), 'VALIDATION_ERROR');
+  await expectStoreError(store.updateBenchmark(secondBenchmark.benchmark_id, { name: 'mmlu' }), 'DUPLICATE_BENCHMARK');
+
+  const firstScore = await store.createScore({
+    model: firstModel.model_id,
+    benchmark: firstBenchmark.benchmark_id,
+    score: 10,
+    source: 'https://example.com/a',
+  });
+  const secondScore = await store.createScore({
+    model: secondModel.model_id,
+    benchmark: firstBenchmark.benchmark_id,
+    score: 20,
+    source: 'https://example.com/b',
+  });
+  const resaved = await store.updateScore(firstScore.id, { score: 11 });
+  assert.equal(resaved.score, 11);
+  await expectStoreError(store.updateScore(secondScore.id, {
+    model: firstModel.model_id,
+    benchmark: firstBenchmark.benchmark_id,
+    source: 'https://example.com/a',
+    score: 21,
+  }), 'DUPLICATE_SCORE');
+  await expectStoreError(store.updateScore('missing-score', { score: 1 }), 'SCORE_NOT_FOUND');
+});

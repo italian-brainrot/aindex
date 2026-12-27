@@ -3,6 +3,7 @@ import {
   findSimilar,
   rankMatches,
   recordName,
+  slugifyName,
   SIMILAR_NAME_THRESHOLD,
 } from '/shared/fuzzy.js';
 import { parseCompactNumber } from '/shared/numbers.js';
@@ -51,6 +52,10 @@ function recordId(record) {
   return String(record?.model_id ?? record?.benchmark_id ?? '');
 }
 
+function editButton(type, id, label) {
+  return `<button class="button button-quiet edit-button" type="button" data-edit="${type}" data-record-id="${escapeHtml(id)}" aria-label="Edit ${escapeHtml(label)}">Edit</button>`;
+}
+
 function formatNumber(value, compact = false) {
   if (value === null || value === undefined || value === '') return '—';
   const number = Number(value);
@@ -71,6 +76,18 @@ function formatDate(value) {
   }
   if (!Number.isFinite(date.getTime())) return '—';
   return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+}
+
+function dateInputValue(value) {
+  if (value === null || value === undefined || value === '') return '';
+  let date;
+  if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
+    const numeric = Number(value);
+    date = new Date(numeric > 1e12 ? numeric : numeric * 1000);
+  } else {
+    date = new Date(value);
+  }
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
 }
 
 function sectionHeading(title, description, action = '') {
@@ -179,10 +196,11 @@ function renderScores() {
       <td><strong class="score-value">${escapeHtml(formatNumber(score.score))}</strong></td>
       <td>${source ? `<a class="source-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">View source ${externalLinkIcon}</a>` : '<span>—</span>'}</td>
       <td>${escapeHtml(formatDate(score.created_at))}</td>
+      <td>${editButton('score', score.id, `score ${formatNumber(score.score)}`)}</td>
     </tr>`;
   }).join('');
   return sectionHeading('Scores', `${state.scores.length} result${state.scores.length === 1 ? '' : 's'} across ${state.models.length} model${state.models.length === 1 ? '' : 's'}.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Benchmark</th><th>Score</th><th>Source</th><th>Recorded</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Benchmark</th><th>Score</th><th>Source</th><th>Recorded</th><th>Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 function renderModels() {
@@ -201,11 +219,11 @@ function renderModels() {
       <td><span class="badge ${model.open_weight ? 'badge-open' : 'badge-closed'}">${model.open_weight ? 'Open weights' : 'Closed'}</span></td>
       <td>${escapeHtml(formatNumber(model.context, true))}</td>
       <td><div class="modality-list">${modalities.filter(Boolean).map((modality) => `<span class="modality">${escapeHtml(modality)}</span>`).join('') || '—'}</div></td>
-      <td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Link ${externalLinkIcon}</a>` : '—'}</td>
+      <td><div class="row-actions">${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Link ${externalLinkIcon}</a>` : '<span>—</span>'}${editButton('model', model.model_id, recordName(model))}</div></td>
     </tr>`;
   }).join('');
   return sectionHeading('Models', `${state.models.length} model${state.models.length === 1 ? '' : 's'} in the archive.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Released</th><th>Parameters</th><th>Weights</th><th>Context</th><th>Modalities</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Released</th><th>Parameters</th><th>Weights</th><th>Context</th><th>Modalities</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderBenchmarks() {
@@ -216,10 +234,10 @@ function renderBenchmarks() {
   }
   const rows = state.benchmarks.slice().sort((left, right) => recordName(left).localeCompare(recordName(right))).map((benchmark) => {
     const url = safeUrl(benchmark.url);
-    return `<tr><td><span class="cell-primary">${escapeHtml(recordName(benchmark))}</span><span class="cell-secondary">${escapeHtml(benchmark.benchmark_id)}</span></td><td>${escapeHtml(formatDate(benchmark.date))}</td><td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Benchmark site ${externalLinkIcon}</a>` : '—'}</td></tr>`;
+    return `<tr><td><span class="cell-primary">${escapeHtml(recordName(benchmark))}</span><span class="cell-secondary">${escapeHtml(benchmark.benchmark_id)}</span></td><td>${escapeHtml(formatDate(benchmark.date))}</td><td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Benchmark site ${externalLinkIcon}</a>` : '—'}</td><td>${editButton('benchmark', benchmark.benchmark_id, recordName(benchmark))}</td></tr>`;
   }).join('');
   return sectionHeading('Benchmarks', `${state.benchmarks.length} benchmark${state.benchmarks.length === 1 ? '' : 's'} available for scoring.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Benchmark</th><th>Released</th><th>Link</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Benchmark</th><th>Released</th><th>Link</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderPlots() {
@@ -362,29 +380,34 @@ function modalHeader(title, description) {
   return `<div class="modal-header"><div><h2 id="modal-title">${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p></div><button class="modal-close" type="button" data-close-modal aria-label="Close dialog">×</button></div>`;
 }
 
-function openModal(type) {
+function openModal(type, record = null) {
   if (state.modal) closeModal();
   lastFocusedElement = document.activeElement;
-  state.modal = { type };
+  state.modal = { type, record };
   document.body.classList.add('modal-open');
 
   if (type === 'api') {
-    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader('API docs', 'Add data from AI agents, scripts, or your own tools.')}<div class="api-docs"><p>The API uses the same JSONL store as this UI. Send JSON with a <code>Content-Type: application/json</code> header.</p><h3>Endpoints</h3><ul><li><code>GET /api/state</code> — all models, benchmarks, and scores</li><li><code>POST /api/models</code> — create a model</li><li><code>POST /api/benchmarks</code> — create a benchmark</li><li><code>POST /api/scores</code> — record a score</li><li><code>GET /api/models/search?q=...</code> and the benchmark equivalent — fuzzy search</li></ul><h3>Create a model</h3><pre class="api-example">curl -X POST http://localhost:3000/api/models \\
+    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader('API docs', 'Add or edit data from AI agents, scripts, or your own tools.')}<div class="api-docs"><p>The API uses the same JSONL store as this UI. Send JSON with a <code>Content-Type: application/json</code> header.</p><h3>Endpoints</h3><ul><li><code>GET /api/state</code> — all models, benchmarks, and scores</li><li><code>POST /api/models</code> — create a model</li><li><code>POST /api/benchmarks</code> — create a benchmark</li><li><code>POST /api/scores</code> — record a score</li><li><code>PUT /api/models/:id</code>, <code>PUT /api/benchmarks/:id</code>, and <code>PUT /api/scores/:id</code> — edit an entry (PATCH also works)</li><li><code>GET /api/models/search?q=...</code> and the benchmark equivalent — fuzzy search</li></ul><h3>Create a model</h3><pre class="api-example">curl -X POST http://localhost:3000/api/models \\
   -H 'Content-Type: application/json' \\
   -d '{"name":"Example Model","open_weight":true,"total_parameters":7000000000}'</pre><h3>Record a score</h3><pre class="api-example">curl -X POST http://localhost:3000/api/scores \\
   -H 'Content-Type: application/json' \\
   -d '{"model":"example-model","benchmark":"example-benchmark","score":82.5,"source":"https://example.com/result"}'</pre><p class="api-note">Names are matched without punctuation or capitalization differences. If a new name is very similar to an existing one, the API returns a <code>409</code> with suggestions. Set <code>confirm_similar: true</code> only after checking that it is genuinely a different entry.</p></div></section></div>`;
   } else if (type === 'model' || type === 'benchmark') {
     const isModel = type === 'model';
-    const title = isModel ? 'Add a model' : 'Add a benchmark';
-    const description = isModel ? 'Create a reusable model entry for scores and plots.' : 'Create a reusable benchmark entry for scores.';
-    const nameField = fuzzyFieldMarkup({
-      id: `${type}-name`,
-      label: isModel ? 'Model name' : 'Benchmark name',
-      placeholder: isModel ? 'Search or type a model name…' : 'Search or type a benchmark name…',
-      inputName: 'name',
-      help: 'Search existing entries first. Punctuation and capitalization are ignored when matching.',
-    });
+    const editing = Boolean(record);
+    const title = editing ? `Edit ${type}` : isModel ? 'Add a model' : 'Add a benchmark';
+    const description = editing
+      ? `Update this ${type}. Its canonical ID will stay unchanged.`
+      : isModel ? 'Create a reusable model entry for scores and plots.' : 'Create a reusable benchmark entry for scores.';
+    const nameField = editing
+      ? `<div class="field field-full"><label for="${type}-name">${isModel ? 'Model' : 'Benchmark'} name <span class="required">*</span></label><input id="${type}-name" name="name" type="text" required autocomplete="off"><p class="field-help">The ID “${escapeHtml(record[isModel ? 'model_id' : 'benchmark_id'])}” will remain stable, so existing scores keep working.</p><div class="entity-warning" data-entity-warning hidden></div></div>`
+      : fuzzyFieldMarkup({
+        id: `${type}-name`,
+        label: isModel ? 'Model name' : 'Benchmark name',
+        placeholder: isModel ? 'Search or type a model name…' : 'Search or type a benchmark name…',
+        inputName: 'name',
+        help: 'Search existing entries first. Punctuation and capitalization are ignored when matching.',
+      });
     const details = isModel ? `
       <div class="field"><label for="model-date">Release date</label><input id="model-date" name="date" type="date"></div>
       <div class="field"><label for="model-url">Model URL</label><input id="model-url" name="url" type="url" placeholder="https://huggingface.co/…"></div>
@@ -395,11 +418,21 @@ function openModal(type) {
       <div class="field field-full"><label for="model-modalities">Modalities</label><input id="model-modalities" name="modalities" type="text" placeholder="text, image, audio"><p class="field-help">Comma-separated inputs accepted by the model.</p></div>
       <label class="checkbox-row full-row"><input name="open_weight" type="checkbox"> Open weights</label>
     ` : `<div class="field"><label for="benchmark-date">Release date</label><input id="benchmark-date" name="date" type="date"></div><div class="field"><label for="benchmark-url">Benchmark URL</label><input id="benchmark-url" name="url" type="url" placeholder="https://example.com/benchmark"></div>`;
-    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader(title, description)}<form class="modal-form" id="record-form"><div class="form-grid">${nameField}${details}</div><div class="similar-confirm" data-similar-confirm hidden><label><input name="confirm_similar" type="checkbox"> This is a different ${isModel ? 'model' : 'benchmark'}; I’ve checked the similar entries.</label></div>${formErrorMarkup()}${modalActions(`Create ${type}`)}</form></section></div>`;
-    setupEntityForm(type);
+    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader(title, description)}<form class="modal-form" id="record-form"><div class="form-grid">${nameField}${details}</div><div class="similar-confirm" data-similar-confirm hidden><label><input name="confirm_similar" type="checkbox"> This is a different ${isModel ? 'model' : 'benchmark'}; I’ve checked the similar entries.</label></div>${formErrorMarkup()}${modalActions(editing ? 'Save changes' : `Create ${type}`)}</form></section></div>`;
+    if (editing) {
+      populateEntityForm(type, record);
+      setupEditEntityForm(type, record);
+    } else {
+      setupEntityForm(type);
+    }
   } else if (type === 'score') {
-    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader('Add a score', 'Choose existing entries with fuzzy search, then record the result.')}<form class="modal-form" id="record-form"><div class="form-grid">${fuzzyFieldMarkup({ id: 'score-model', label: 'Model', placeholder: 'Search models…', hiddenName: 'model', help: 'Select an existing model. Add new models from the Models tab.' })}${fuzzyFieldMarkup({ id: 'score-benchmark', label: 'Benchmark', placeholder: 'Search benchmarks…', hiddenName: 'benchmark', help: 'Select an existing benchmark. Add new benchmarks from the Benchmarks tab.' })}<div class="field"><label for="score-value">Score <span class="required">*</span></label><input id="score-value" name="score" type="number" step="any" required placeholder="82.5"><p class="field-help">Use the benchmark’s native scale.</p></div><div class="field"><label for="score-source">Source URL</label><input id="score-source" name="source" type="url" placeholder="https://example.com/result"><p class="field-help">Optional, but recommended for traceability.</p></div></div>${formErrorMarkup()}${modalActions('Save score')}</form></section></div>`;
-    setupScoreForm();
+    const editing = Boolean(record);
+    const title = editing ? 'Edit score' : 'Add a score';
+    const description = editing
+      ? 'Update the result or choose different existing entries.'
+      : 'Choose existing entries with fuzzy search, then record the result.';
+    modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader(title, description)}<form class="modal-form" id="record-form"><div class="form-grid">${fuzzyFieldMarkup({ id: 'score-model', label: 'Model', placeholder: 'Search models…', hiddenName: 'model', help: 'Select an existing model. Add new models from the Models tab.' })}${fuzzyFieldMarkup({ id: 'score-benchmark', label: 'Benchmark', placeholder: 'Search benchmarks…', hiddenName: 'benchmark', help: 'Select an existing benchmark. Add new benchmarks from the Benchmarks tab.' })}<div class="field"><label for="score-value">Score <span class="required">*</span></label><input id="score-value" name="score" type="number" step="any" required placeholder="82.5"><p class="field-help">Use the benchmark’s native scale.</p></div><div class="field"><label for="score-source">Source URL</label><input id="score-source" name="source" type="url" placeholder="https://example.com/result"><p class="field-help">Optional, but recommended for traceability.</p></div></div>${formErrorMarkup()}${modalActions(editing ? 'Save changes' : 'Save score')}</form></section></div>`;
+    setupScoreForm(record);
   }
 
   const firstInput = modalRoot.querySelector('input:not([type="hidden"])') ?? modalRoot.querySelector('button');
@@ -441,6 +474,52 @@ function numberOrNull(form, name, { compact = false, integer = false, label = na
   if (integer && !Number.isInteger(number)) throw new Error(`${label} must be a whole number.`);
   if (number < 0) throw new Error(`${label} must not be negative.`);
   return number;
+}
+
+function populateEntityForm(type, record) {
+  const form = document.querySelector('#record-form');
+  form.elements.name.value = record.name ?? '';
+  const fields = type === 'model'
+    ? ['date', 'url', 'total_parameters', 'active_parameters', 'memory_gb', 'context', 'modalities']
+    : ['date', 'url'];
+  for (const field of fields) {
+    const element = form.elements[field];
+    if (!element) continue;
+    if (field === 'date') element.value = dateInputValue(record[field]);
+    else if (field === 'modalities') {
+      element.value = Array.isArray(record[field]) ? record[field].join(', ') : String(record[field] ?? '');
+    } else element.value = record[field] ?? '';
+  }
+  if (form.elements.open_weight) form.elements.open_weight.checked = Boolean(record.open_weight);
+}
+
+function entityPayloadFromForm(type, form, name) {
+  const isModel = type === 'model';
+  const payload = {
+    name,
+    date: form.elements.date?.value || null,
+    url: form.elements.url?.value || null,
+    confirm_similar: form.elements.confirm_similar.checked,
+  };
+  if (isModel) {
+    Object.assign(payload, {
+      open_weight: form.elements.open_weight.checked,
+      total_parameters: numberOrNull(form, 'total_parameters', {
+        compact: true,
+        integer: true,
+        label: 'Total parameters',
+      }),
+      active_parameters: numberOrNull(form, 'active_parameters', {
+        compact: true,
+        integer: true,
+        label: 'Active parameters',
+      }),
+      memory_gb: numberOrNull(form, 'memory_gb', { label: 'Memory (GB)' }),
+      context: numberOrNull(form, 'context', { integer: true, label: 'Context length' }),
+      modalities: form.elements.modalities.value,
+    });
+  }
+  return payload;
 }
 
 function updateEntityForm(type, field, form) {
@@ -495,6 +574,117 @@ function setupEntityForm(type) {
   updateEntityForm(type, field, form);
 }
 
+function updateEditEntityForm(type, record, form) {
+  const isModel = type === 'model';
+  const idField = isModel ? 'model_id' : 'benchmark_id';
+  const records = isModel ? state.models : state.benchmarks;
+  const others = records.filter((candidate) => candidate[idField] !== record[idField]);
+  const name = form.elements.name.value.trim();
+  const nameId = slugifyName(name);
+  const exact = name ? others.find((candidate) => (
+    compactName(candidate[idField]) === compactName(nameId)
+    || compactName(recordName(candidate)) === compactName(name)
+  )) : null;
+  const nameChanged = compactName(recordName(record)) !== compactName(name);
+  const similar = name && !exact && nameChanged
+    ? findSimilar(name, others, SIMILAR_NAME_THRESHOLD)
+    : [];
+  const warning = form.querySelector('[data-entity-warning]');
+  const confirmWrap = form.querySelector('[data-similar-confirm]');
+  const confirm = form.elements.confirm_similar;
+  const submit = form.querySelector('[type="submit"]');
+
+  warning.hidden = true;
+  warning.classList.remove('is-exact');
+  confirmWrap.hidden = true;
+  if (exact) {
+    warning.innerHTML = `<strong>Already in the archive:</strong> Another ${type} uses “${escapeHtml(recordName(exact))}” or its ID.`;
+    warning.classList.add('is-exact');
+    warning.hidden = false;
+  } else if (similar.length > 0) {
+    warning.innerHTML = `<strong>Possible duplicate.</strong> Similar: ${similar.map(({ record: candidate }) => escapeHtml(recordName(candidate))).join(', ')}. Confirm this is a different ${type} below.`;
+    warning.hidden = false;
+    confirmWrap.hidden = false;
+  }
+  submit.disabled = !name || Boolean(exact)
+    || (similar.length > 0 && !confirm.checked)
+    || form.dataset.submitting === 'true';
+}
+
+function setupEditEntityForm(type, record) {
+  const form = document.querySelector('#record-form');
+  const input = form.elements.name;
+  const update = () => updateEditEntityForm(type, record, form);
+  input.addEventListener('input', () => {
+    clearFormError(form);
+    update();
+  });
+  form.elements.confirm_similar.addEventListener('change', update);
+  form.addEventListener('submit', (event) => handleEditEntitySubmit(event, type, record, form));
+  update();
+}
+
+async function handleEditEntitySubmit(event, type, record, form) {
+  event.preventDefault();
+  clearFormError(form);
+  const isModel = type === 'model';
+  const idField = isModel ? 'model_id' : 'benchmark_id';
+  const name = form.elements.name.value.trim();
+  if (!name) return showFormError(form, new Error(`Enter a ${type} name.`));
+
+  const records = isModel ? state.models : state.benchmarks;
+  const others = records.filter((candidate) => candidate[idField] !== record[idField]);
+  const nameId = slugifyName(name);
+  const duplicate = others.find((candidate) => (
+    compactName(candidate[idField]) === compactName(nameId)
+    || compactName(recordName(candidate)) === compactName(name)
+  ));
+  if (duplicate) {
+    updateEditEntityForm(type, record, form);
+    return showFormError(form, new Error(`“${recordName(duplicate)}” already exists. Choose a different name.`));
+  }
+  const nameChanged = compactName(recordName(record)) !== compactName(name);
+  const similar = nameChanged ? findSimilar(name, others, SIMILAR_NAME_THRESHOLD) : [];
+  if (similar.length > 0 && !form.elements.confirm_similar.checked) {
+    updateEditEntityForm(type, record, form);
+    return showFormError(form, new Error(`A very similar ${type} already exists. Confirm that this is a different entry.`));
+  }
+
+  let payload;
+  try {
+    payload = entityPayloadFromForm(type, form, name);
+  } catch (error) {
+    return showFormError(form, error);
+  }
+
+  const submit = form.querySelector('[type="submit"]');
+  form.dataset.submitting = 'true';
+  submit.disabled = true;
+  submit.textContent = 'Saving…';
+  try {
+    const endpoint = isModel ? '/api/models' : '/api/benchmarks';
+    const updated = await apiRequest(`${endpoint}/${encodeURIComponent(record[idField])}`, {
+      method: 'PUT',
+      body: payload,
+    });
+    closeModal();
+    state.activeTab = isModel ? 'models' : 'benchmarks';
+    await loadState();
+    showToast(`${isModel ? 'Model' : 'Benchmark'} “${recordName(updated)}” updated.`);
+  } catch (error) {
+    showFormError(form, error);
+    if (error.details?.similar?.length) {
+      form.querySelector('[data-similar-confirm]').hidden = false;
+    }
+  } finally {
+    if (form.isConnected) {
+      delete form.dataset.submitting;
+      submit.textContent = 'Save changes';
+      updateEditEntityForm(type, record, form);
+    }
+  }
+}
+
 async function handleEntitySubmit(event, type, field, form) {
   event.preventDefault();
   clearFormError(form);
@@ -513,30 +703,7 @@ async function handleEntitySubmit(event, type, field, form) {
 
   let payload;
   try {
-    payload = {
-      name,
-      date: form.elements.date?.value || null,
-      url: form.elements.url?.value || null,
-      confirm_similar: form.elements.confirm_similar.checked,
-    };
-    if (isModel) {
-      Object.assign(payload, {
-        open_weight: form.elements.open_weight.checked,
-        total_parameters: numberOrNull(form, 'total_parameters', {
-          compact: true,
-          integer: true,
-          label: 'Total parameters',
-        }),
-        active_parameters: numberOrNull(form, 'active_parameters', {
-          compact: true,
-          integer: true,
-          label: 'Active parameters',
-        }),
-        memory_gb: numberOrNull(form, 'memory_gb', { label: 'Memory (GB)' }),
-        context: numberOrNull(form, 'context', { integer: true, label: 'Context length' }),
-        modalities: form.elements.modalities.value,
-      });
-    }
+    payload = entityPayloadFromForm(type, form, name);
   } catch (error) {
     return showFormError(form, error);
   }
@@ -563,7 +730,7 @@ async function handleEntitySubmit(event, type, field, form) {
   }
 }
 
-function setupScoreForm() {
+function setupScoreForm(record = null) {
   const form = document.querySelector('#record-form');
   const modelInput = form.querySelector('#score-model');
   const benchmarkInput = form.querySelector('#score-benchmark');
@@ -583,39 +750,54 @@ function setupScoreForm() {
   });
   state.modal.modelField = modelField;
   state.modal.benchmarkField = benchmarkField;
-  form.addEventListener('submit', (event) => handleScoreSubmit(event, form, modelField, benchmarkField));
+  form.addEventListener('submit', (event) => handleScoreSubmit(event, form, modelField, benchmarkField, record));
+
+  if (record) {
+    form.elements.score.value = record.score ?? '';
+    form.elements.source.value = record.source ?? '';
+    const model = state.models.find((candidate) => candidate.model_id === record.model);
+    const benchmark = state.benchmarks.find((candidate) => candidate.benchmark_id === record.benchmark);
+    if (model) modelField.select(model);
+    else modelInput.value = record.model ?? '';
+    if (benchmark) benchmarkField.select(benchmark);
+    else benchmarkInput.value = record.benchmark ?? '';
+  }
 }
 
-async function handleScoreSubmit(event, form, modelField, benchmarkField) {
+async function handleScoreSubmit(event, form, modelField, benchmarkField, original = null) {
   event.preventDefault();
   clearFormError(form);
   if (!modelField.selected) return showFormError(form, new Error('Choose an existing model from the fuzzy search list.'));
   if (!benchmarkField.selected) return showFormError(form, new Error('Choose an existing benchmark from the fuzzy search list.'));
   if (form.elements.score.value === '') return showFormError(form, new Error('Enter a score.'));
+  const score = Number(form.elements.score.value);
+  if (!Number.isFinite(score)) return showFormError(form, new Error('Score must be a finite number.'));
 
   const payload = {
     model: recordId(modelField.selected),
     benchmark: recordId(benchmarkField.selected),
-    score: Number(form.elements.score.value),
+    score,
     source: form.elements.source.value || null,
   };
+  const editing = Boolean(original);
   const submit = form.querySelector('[type="submit"]');
   form.dataset.submitting = 'true';
   submit.disabled = true;
   submit.textContent = 'Saving…';
   try {
-    const record = await apiRequest('/api/scores', { method: 'POST', body: payload });
+    const endpoint = editing ? `/api/scores/${encodeURIComponent(original.id)}` : '/api/scores';
+    const saved = await apiRequest(endpoint, { method: editing ? 'PUT' : 'POST', body: payload });
     closeModal();
     state.activeTab = 'scores';
     await loadState();
-    showToast(`Score ${formatNumber(record.score)} saved.`);
+    showToast(`Score ${formatNumber(saved.score)} ${editing ? 'updated' : 'saved'}.`);
   } catch (error) {
     showFormError(form, error);
   } finally {
     if (form.isConnected) {
       delete form.dataset.submitting;
       submit.disabled = false;
-      submit.textContent = 'Save score';
+      submit.textContent = editing ? 'Save changes' : 'Save score';
     }
   }
 }
@@ -638,6 +820,15 @@ document.addEventListener('click', (event) => {
   const open = event.target.closest('[data-open-modal]');
   if (open) {
     openModal(open.dataset.openModal);
+    return;
+  }
+  const edit = event.target.closest('[data-edit]');
+  if (edit) {
+    const type = edit.dataset.edit;
+    const collection = type === 'model' ? 'models' : type === 'benchmark' ? 'benchmarks' : type === 'score' ? 'scores' : null;
+    const idField = type === 'model' ? 'model_id' : type === 'benchmark' ? 'benchmark_id' : 'id';
+    const record = collection ? state[collection].find((candidate) => candidate[idField] === edit.dataset.recordId) : null;
+    if (record) openModal(type, record);
     return;
   }
   if (event.target.closest('[data-close-modal]')) closeModal();

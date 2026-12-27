@@ -5,9 +5,9 @@ A local-first database and web UI for language models and their benchmark scores
 ## What is included
 
 - **Scores, Models, and Benchmarks tabs** with searchable tables and summary counts.
-- **Add-record dialogs** for models, benchmarks, and scores, with compact parameter counts such as `4B`, `700M`, and `1.5T`.
+- **Add and edit dialogs** for models, benchmarks, and scores, with row-level Edit actions and compact parameter counts such as `4B`, `700M`, and `1.5T`.
 - **Fuzzy comboboxes** for choosing existing models and benchmarks. Matching ignores capitalization, punctuation, diacritics, and letter/number spacing differences, and also handles common typos and adjacent transpositions.
-- **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating a different entry.
+- **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating or renaming to a different entry.
 - **A Plots tab** with an intentionally empty placeholder. Intelligence-over-time and parameter-count plots can be added later without changing the data model.
 - **A JSON API** for agents, including fuzzy search endpoints.
 - **JSONL persistence** with no external runtime dependencies.
@@ -50,7 +50,7 @@ The server creates these files on first use:
 - `data/benchmarks.jsonl`
 - `data/scores.jsonl`
 
-Local data files are intentionally gitignored. Each non-empty line is one JSON object. Writes are serialized within a server process, and records are loaded back into memory at startup.
+Local data files are intentionally gitignored. Each non-empty line is one JSON object. Creates are appended and edits atomically rewrite the affected file; writes are serialized within a server process, and records are loaded back into memory at startup.
 
 ### Models
 
@@ -69,7 +69,7 @@ Local data files are intentionally gitignored. Each non-empty line is one JSON o
 }
 ```
 
-`model_id` is a canonical slug derived from the name (or from an explicitly supplied `model_id`). `name` is the display name. `date` is a Unix timestamp in seconds; ISO date strings are accepted by the API and converted. Numeric metadata fields are nullable. `modalities` is an array.
+`model_id` is initially a canonical slug derived from the name (or from an explicitly supplied `model_id`). `name` is the display name. IDs remain stable when an entry is edited, so existing score references keep working. `date` is a Unix timestamp in seconds; ISO date strings are accepted by the API and converted. Numeric metadata fields are nullable. `modalities` is an array.
 
 In the UI and API, `total_parameters` and `active_parameters` accept either numbers or compact strings with a `K` (thousand), `M` (million), `B` (billion), or `T` (trillion) suffix. Suffixes are case-insensitive and decimals are supported, so `4B`, `4m`, and `1.5T` are valid. Values are stored as numbers.
 
@@ -105,6 +105,7 @@ In the UI and API, `total_parameters` and `active_parameters` accept either numb
 2. Open **Add score** and start typing a model or benchmark name.
 3. Select an existing entry from the fuzzy list. The selected canonical ID is sent to the API.
 4. Enter the score and, optionally, its source URL.
+5. Use **Edit** on any table row to change its details. Score dialogs are prefilled with the existing model, benchmark, value, and source; model and benchmark dialogs retain their canonical IDs when names change.
 
 The create-model and create-benchmark forms also search existing entries as you type. If a name is already present, creation is blocked. If it is very similar to an existing entry, select the existing entry or explicitly confirm that it is different.
 
@@ -118,12 +119,15 @@ The API is available under `/api` and allows cross-origin requests for local age
 | `GET` | `/api/state` | Return all models, benchmarks, and scores |
 | `GET` | `/api/models` | List models; optionally pass `?q=` for fuzzy results |
 | `POST` | `/api/models` | Create a model |
+| `PUT` / `PATCH` | `/api/models/:id` | Edit a model |
 | `GET` | `/api/models/search?q=...` | Fuzzy model search |
 | `GET` | `/api/benchmarks` | List benchmarks; optionally pass `?q=` |
 | `POST` | `/api/benchmarks` | Create a benchmark |
+| `PUT` / `PATCH` | `/api/benchmarks/:id` | Edit a benchmark |
 | `GET` | `/api/benchmarks/search?q=...` | Fuzzy benchmark search |
 | `GET` | `/api/scores` | List scores |
 | `POST` | `/api/scores` | Create a score |
+| `PUT` / `PATCH` | `/api/scores/:id` | Edit a score |
 | `GET` | `/api` | Endpoint index |
 
 ### Create a model
@@ -155,6 +159,26 @@ curl -X POST http://localhost:3000/api/benchmarks \
 ```
 
 `name` is required; `date` and `url` are optional. `benchmark_id` can be used instead of `name` for a minimal request.
+
+### Edit an entry
+
+Send `PUT` or `PATCH` to the item URL with the fields to change. Omitted fields are preserved; IDs and score `created_at` timestamps cannot be changed.
+
+```bash
+curl -X PUT http://localhost:3000/api/models/example-model \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Example Model Revised","total_parameters":"8B"}'
+
+curl -X PATCH http://localhost:3000/api/benchmarks/example-benchmark \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/revised-benchmark"}'
+
+curl -X PUT http://localhost:3000/api/scores/a-stable-record-id \
+  -H 'Content-Type: application/json' \
+  -d '{"score":84.1,"source":"https://example.com/revised-result"}'
+```
+
+Model and benchmark updates use the same duplicate and similar-name checks as creation, excluding the record being edited. Score updates also reject duplicate model/benchmark/source tuples.
 
 ### Record a score
 

@@ -62,10 +62,13 @@ function apiIndex() {
     endpoints: {
       state: 'GET /api/state',
       models: 'GET|POST /api/models',
+      model: 'PUT|PATCH /api/models/:id',
       modelSearch: 'GET /api/models/search?q=...',
       benchmarks: 'GET|POST /api/benchmarks',
+      benchmark: 'PUT|PATCH /api/benchmarks/:id',
       benchmarkSearch: 'GET /api/benchmarks/search?q=...',
       scores: 'GET|POST /api/scores',
+      score: 'PUT|PATCH /api/scores/:id',
       health: 'GET /api/health',
     },
   };
@@ -76,7 +79,7 @@ async function handleApi(request, response, url, store) {
   if (request.method === 'OPTIONS') {
     response.writeHead(204, {
       'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, OPTIONS',
       'access-control-allow-headers': 'content-type',
     });
     response.end();
@@ -105,6 +108,27 @@ async function handleApi(request, response, url, store) {
       query,
       results: matchesForApi(query, state[collection]),
     });
+    return;
+  }
+
+  const itemMatch = pathname.match(/^\/api\/(models|benchmarks|scores)\/([^/]+)$/);
+  if (itemMatch && !(itemMatch[1] !== 'scores' && itemMatch[2] === 'search')) {
+    if (!['PUT', 'PATCH'].includes(request.method)) {
+      throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Use PUT or PATCH for this endpoint.');
+    }
+    const collection = itemMatch[1];
+    let id;
+    try {
+      id = decodeURIComponent(itemMatch[2]);
+    } catch {
+      throw new HttpError(400, 'INVALID_ID', 'Record ID contains invalid URL encoding.');
+    }
+    const input = await readJson(request);
+    let record;
+    if (collection === 'models') record = await store.updateModel(id, input);
+    else if (collection === 'benchmarks') record = await store.updateBenchmark(id, input);
+    else record = await store.updateScore(id, input);
+    sendJson(response, 200, record);
     return;
   }
 

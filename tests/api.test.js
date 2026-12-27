@@ -109,3 +109,60 @@ test('HTTP API returns useful validation and routing errors', async (t) => {
   assert.equal(notFound.response.status, 404);
   assert.equal(notFound.body.error.code, 'MODEL_NOT_FOUND');
 });
+
+test('HTTP API edits models, benchmarks, and scores by ID', async (t) => {
+  const { baseUrl } = await withServer(t);
+  const json = (body) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const model = await request(baseUrl, '/api/models', {
+    method: 'POST',
+    ...json({ name: 'GPT-4', total_parameters: '4B', active_parameters: '2B' }),
+  });
+  const benchmark = await request(baseUrl, '/api/benchmarks', {
+    method: 'POST',
+    ...json({ name: 'MMLU' }),
+  });
+  const score = await request(baseUrl, '/api/scores', {
+    method: 'POST',
+    ...json({ model: model.body.model_id, benchmark: benchmark.body.benchmark_id, score: 80 }),
+  });
+
+  const updatedModel = await request(baseUrl, `/api/models/${model.body.model_id}`, {
+    method: 'PUT',
+    ...json({ name: 'GPT-4 Updated', total_parameters: '8B' }),
+  });
+  assert.equal(updatedModel.response.status, 200);
+  assert.equal(updatedModel.body.model_id, model.body.model_id);
+  assert.equal(updatedModel.body.name, 'GPT-4 Updated');
+  assert.equal(updatedModel.body.total_parameters, 8e9);
+  assert.equal(updatedModel.body.active_parameters, 2e9);
+
+  const updatedBenchmark = await request(baseUrl, `/api/benchmarks/${benchmark.body.benchmark_id}`, {
+    method: 'PATCH',
+    ...json({ url: 'https://example.com/mmlu' }),
+  });
+  assert.equal(updatedBenchmark.response.status, 200);
+  assert.equal(updatedBenchmark.body.name, 'MMLU');
+  assert.equal(updatedBenchmark.body.url, 'https://example.com/mmlu');
+
+  const updatedScore = await request(baseUrl, `/api/scores/${score.body.id}`, {
+    method: 'PUT',
+    ...json({ score: 90.5, source: null }),
+  });
+  assert.equal(updatedScore.response.status, 200);
+  assert.equal(updatedScore.body.id, score.body.id);
+  assert.equal(updatedScore.body.score, 90.5);
+  assert.equal(updatedScore.body.source, '');
+  assert.equal(updatedScore.body.created_at, score.body.created_at);
+
+  const state = await request(baseUrl, '/api/state');
+  assert.equal(state.body.models[0].name, 'GPT-4 Updated');
+  assert.equal(state.body.benchmarks[0].url, 'https://example.com/mmlu');
+  assert.equal(state.body.scores[0].score, 90.5);
+
+  const missing = await request(baseUrl, '/api/models/not-a-model', {
+    method: 'PUT',
+    ...json({ name: 'Missing' }),
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(missing.body.error.code, 'MODEL_NOT_FOUND');
+});

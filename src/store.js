@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
@@ -106,6 +106,37 @@ function entityIdentity(input, kind) {
   return { name, id };
 }
 
+function modelMetadata(input) {
+  if (input.open_weight !== undefined && typeof input.open_weight !== 'boolean') {
+    throw new StoreError(400, 'VALIDATION_ERROR', 'open_weight must be a boolean.');
+  }
+  return {
+    date: optionalDate(input.date),
+    url: optionalUrl(input.url, 'url'),
+    open_weight: input.open_weight ?? false,
+    total_parameters: optionalNumber(input.total_parameters, 'total_parameters', {
+      integer: true,
+      nonNegative: true,
+      compact: true,
+    }),
+    active_parameters: optionalNumber(input.active_parameters, 'active_parameters', {
+      integer: true,
+      nonNegative: true,
+      compact: true,
+    }),
+    memory_gb: optionalNumber(input.memory_gb, 'memory_gb', { nonNegative: true }),
+    context: optionalNumber(input.context, 'context', { integer: true, nonNegative: true }),
+    modalities: parseModalities(input.modalities),
+  };
+}
+
+function benchmarkMetadata(input) {
+  return {
+    date: optionalDate(input.date),
+    url: optionalUrl(input.url, 'url'),
+  };
+}
+
 function similarRecords(matches) {
   return matches.map(({ record, score }) => ({
     ...record,
@@ -117,6 +148,12 @@ function assertObject(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new StoreError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
   }
+}
+
+function collectionKind(collection) {
+  if (collection === 'models') return 'model';
+  if (collection === 'benchmarks') return 'benchmark';
+  return 'score';
 }
 
 export class IndexStore {
@@ -186,6 +223,39 @@ export class IndexStore {
     return record;
   }
 
+  async rewrite(collection, records) {
+    const filename = path.join(this.dataDir, this.files[collection]);
+    const temporary = `${filename}.${process.pid}.${randomUUID()}.tmp`;
+    const contents = records.map((record) => `${JSON.stringify(record)}\n`).join('');
+    try {
+      await writeFile(temporary, contents, 'utf8');
+      await rename(temporary, filename);
+    } catch (error) {
+      await unlink(temporary).catch(() => {});
+      throw error;
+    }
+    this[collection] = records;
+  }
+
+  async replace(collection, idField, id, record) {
+    const records = this[collection].map((candidate) => (
+      candidate[idField] === id ? record : candidate
+    ));
+    await this.rewrite(collection, records);
+    return record;
+  }
+
+  findById(collection, id) {
+    const idField = collection === 'models' ? 'model_id' : collection === 'benchmarks' ? 'benchmark_id' : 'id';
+    const record = this[collection].find((candidate) => candidate[idField] === id);
+    if (!record) {
+      const kind = collectionKind(collection);
+      const label = kind[0].toUpperCase() + kind.slice(1);
+      throw new StoreError(404, `${kind.toUpperCase()}_NOT_FOUND`, `${label} “${id}” was not found.`);
+    }
+    return record;
+  }
+
   async createModel(input) {
     assertObject(input);
     return this.enqueue(async () => {
@@ -209,30 +279,60 @@ export class IndexStore {
         );
       }
 
-      if (input.open_weight !== undefined && typeof input.open_weight !== 'boolean') {
-        throw new StoreError(400, 'VALIDATION_ERROR', 'open_weight must be a boolean.');
-      }
       const record = {
         model_id: id,
         name,
-        date: optionalDate(input.date),
-        url: optionalUrl(input.url, 'url'),
-        open_weight: input.open_weight ?? false,
-        total_parameters: optionalNumber(input.total_parameters, 'total_parameters', {
-          integer: true,
-          nonNegative: true,
-          compact: true,
-        }),
-        active_parameters: optionalNumber(input.active_parameters, 'active_parameters', {
-          integer: true,
-          nonNegative: true,
-          compact: true,
-        }),
-        memory_gb: optionalNumber(input.memory_gb, 'memory_gb', { nonNegative: true }),
-        context: optionalNumber(input.context, 'context', { integer: true, nonNegative: true }),
-        modalities: parseModalities(input.modalities),
+        ...modelMetadata(input),
       };
       return this.append('models', record);
+    });
+  }
+
+  async updateModel(modelId, input) {
+    assertObject(input);
+    return this.enqueue(async () => {
+      const existing = this.findById('models', modelId);
+      if (input.model_id !== undefined && input.model_id !== existing.model_id) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'model_id cannot be changed.');
+      }
+      const nameInput = input.name !== undefined
+        ? input.name
+        : input.model !== undefined ? input.model : existing.name;
+      const name = cleanString(nameInput, 'model name', { required: true });
+      const nameId = slugifyName(name);
+      if (!nameId) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'model name must contain letters or numbers.');
+      }
+      const merged = { ...existing, ...input, model_id: existing.model_id };
+      const others = this.models.filter((model) => model.model_id !== existing.model_id);
+      const duplicate = others.find((model) => (
+        compactName(model.model_id) === compactName(nameId)
+        || compactName(recordName(model)) === compactName(name)
+      ));
+      if (duplicate) {
+        throw new StoreError(409, 'DUPLICATE_MODEL', `Model “${recordName(duplicate)}” already exists.`, {
+          existing: duplicate,
+        });
+      }
+
+      const nameChanged = compactName(recordName(existing)) !== compactName(name);
+      const similar = nameChanged ? findSimilar(name, others, SIMILAR_NAME_THRESHOLD) : [];
+      if (similar.length > 0 && input.confirm_similar !== true) {
+        throw new StoreError(
+          409,
+          'SIMILAR_MODEL',
+          `“${name}” is very similar to an existing model. Select the existing model or confirm this is different.`,
+          { similar: similarRecords(similar) },
+        );
+      }
+
+      const record = {
+        ...existing,
+        model_id: existing.model_id,
+        name,
+        ...modelMetadata(merged),
+      };
+      return this.replace('models', 'model_id', existing.model_id, record);
     });
   }
 
@@ -262,10 +362,57 @@ export class IndexStore {
       const record = {
         benchmark_id: id,
         name,
-        date: optionalDate(input.date),
-        url: optionalUrl(input.url, 'url'),
+        ...benchmarkMetadata(input),
       };
       return this.append('benchmarks', record);
+    });
+  }
+
+  async updateBenchmark(benchmarkId, input) {
+    assertObject(input);
+    return this.enqueue(async () => {
+      const existing = this.findById('benchmarks', benchmarkId);
+      if (input.benchmark_id !== undefined && input.benchmark_id !== existing.benchmark_id) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'benchmark_id cannot be changed.');
+      }
+      const nameInput = input.name !== undefined
+        ? input.name
+        : input.benchmark !== undefined ? input.benchmark : existing.name;
+      const name = cleanString(nameInput, 'benchmark name', { required: true });
+      const nameId = slugifyName(name);
+      if (!nameId) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'benchmark name must contain letters or numbers.');
+      }
+      const merged = { ...existing, ...input, benchmark_id: existing.benchmark_id };
+      const others = this.benchmarks.filter((benchmark) => benchmark.benchmark_id !== existing.benchmark_id);
+      const duplicate = others.find((benchmark) => (
+        compactName(benchmark.benchmark_id) === compactName(nameId)
+        || compactName(recordName(benchmark)) === compactName(name)
+      ));
+      if (duplicate) {
+        throw new StoreError(409, 'DUPLICATE_BENCHMARK', `Benchmark “${recordName(duplicate)}” already exists.`, {
+          existing: duplicate,
+        });
+      }
+
+      const nameChanged = compactName(recordName(existing)) !== compactName(name);
+      const similar = nameChanged ? findSimilar(name, others, SIMILAR_NAME_THRESHOLD) : [];
+      if (similar.length > 0 && input.confirm_similar !== true) {
+        throw new StoreError(
+          409,
+          'SIMILAR_BENCHMARK',
+          `“${name}” is very similar to an existing benchmark. Select the existing benchmark or confirm this is different.`,
+          { similar: similarRecords(similar) },
+        );
+      }
+
+      const record = {
+        ...existing,
+        benchmark_id: existing.benchmark_id,
+        name,
+        ...benchmarkMetadata(merged),
+      };
+      return this.replace('benchmarks', 'benchmark_id', existing.benchmark_id, record);
     });
   }
 
@@ -337,6 +484,69 @@ export class IndexStore {
         created_at: new Date().toISOString(),
       };
       return this.append('scores', record);
+    });
+  }
+
+  async updateScore(scoreId, input) {
+    assertObject(input);
+    return this.enqueue(async () => {
+      const existing = this.findById('scores', scoreId);
+      if (input.id !== undefined && input.id !== existing.id) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'score id cannot be changed.');
+      }
+      const merged = { ...existing, ...input };
+      if (input.model === undefined) {
+        if (input.model_id !== undefined) merged.model = input.model_id;
+        else if (input.modelId !== undefined) merged.model = input.modelId;
+      }
+      if (input.benchmark === undefined) {
+        if (input.benchmark_id !== undefined) merged.benchmark = input.benchmark_id;
+        else if (input.benchmarkId !== undefined) merged.benchmark = input.benchmarkId;
+      }
+
+      const modelReference = cleanString(merged.model ?? merged.model_id ?? merged.modelId, 'model', {
+        required: true,
+      });
+      const benchmarkReference = cleanString(
+        merged.benchmark ?? merged.benchmark_id ?? merged.benchmarkId,
+        'benchmark',
+        { required: true },
+      );
+      const model = this.resolveEntity(this.models, modelReference, 'model');
+      const benchmark = this.resolveEntity(this.benchmarks, benchmarkReference, 'benchmark');
+      const scoreInput = input.score !== undefined
+        ? input.score
+        : input.value !== undefined ? input.value : existing.score;
+      const score = optionalNumber(scoreInput, 'score');
+      if (score === null) {
+        throw new StoreError(400, 'VALIDATION_ERROR', 'score is required and must be a finite number.');
+      }
+      const source = optionalUrl(merged.source, 'source') ?? '';
+      const duplicate = this.scores.find((record) => (
+        record !== existing
+        && record.model === model.model_id
+        && record.benchmark === benchmark.benchmark_id
+        && String(record.source ?? '') === source
+      ));
+      if (duplicate) {
+        throw new StoreError(
+          409,
+          'DUPLICATE_SCORE',
+          'A score already exists for this model, benchmark, and source.',
+          { existing: duplicate },
+        );
+      }
+
+      const record = {
+        ...existing,
+        id: existing.id,
+        model: model.model_id,
+        benchmark: benchmark.benchmark_id,
+        source,
+        score,
+        created_at: existing.created_at,
+      };
+      return this.replace('scores', 'id', existing.id, record);
     });
   }
 }

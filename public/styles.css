@@ -100,6 +100,9 @@ td strong { color: var(--text); font-weight: 600; }
 .source-link:hover, .record-link:hover { text-decoration: underline; }
 .source-link, .record-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .source-link svg, .record-link svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.edit-button { min-height: 30px; padding: 4px 7px; color: var(--blue); }
+.edit-button:hover { color: var(--text); }
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .badge-open { color: var(--accent); border-color: #405536; background: rgb(197 242 119 / 6%); }
 .badge-closed { color: var(--faint); }
