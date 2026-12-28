@@ -7,6 +7,13 @@ import {
   SIMILAR_NAME_THRESHOLD,
 } from '../shared/fuzzy.js';
 import { parseCompactNumber } from '../shared/numbers.js';
+import { sortRecords } from '../shared/sorting.js';
+
+const defaultSorts = {
+  scores: { key: 'created_at', direction: 'desc' },
+  models: { key: 'name', direction: 'asc' },
+  benchmarks: { key: 'name', direction: 'asc' },
+};
 
 const state = {
   models: [],
@@ -17,6 +24,11 @@ const state = {
   loading: true,
   loadError: null,
   modal: null,
+  sorts: {
+    scores: { ...defaultSorts.scores },
+    models: { ...defaultSorts.models },
+    benchmarks: { ...defaultSorts.benchmarks },
+  },
 };
 
 const tabContent = document.querySelector('#tab-content');
@@ -51,6 +63,13 @@ function safeUrl(value) {
 
 function recordId(record) {
   return String(record?.model_id ?? record?.benchmark_id ?? '');
+}
+
+function modelModalities(model) {
+  const modalities = Array.isArray(model.modalities)
+    ? model.modalities
+    : String(model.modalities ?? '').split(',');
+  return modalities.map((modality) => String(modality).trim()).filter(Boolean);
 }
 
 function entityScoreCount(type, id) {
@@ -90,8 +109,8 @@ function formatNumber(value, compact = false) {
     : { maximumFractionDigits: 4 }).format(number);
 }
 
-function formatDate(value) {
-  if (value === null || value === undefined || value === '') return '—';
+function timestampValue(value) {
+  if (value === null || value === undefined || value === '') return null;
   let date;
   if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
     const numeric = Number(value);
@@ -99,24 +118,35 @@ function formatDate(value) {
   } else {
     date = new Date(value);
   }
-  if (!Number.isFinite(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+  const timestamp = date.getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function formatDate(value) {
+  const timestamp = timestampValue(value);
+  if (timestamp === null) return '—';
+  return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(timestamp));
 }
 
 function dateInputValue(value) {
-  if (value === null || value === undefined || value === '') return '';
-  let date;
-  if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
-    const numeric = Number(value);
-    date = new Date(numeric > 1e12 ? numeric : numeric * 1000);
-  } else {
-    date = new Date(value);
-  }
-  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
+  const timestamp = timestampValue(value);
+  return timestamp === null ? '' : new Date(timestamp).toISOString().slice(0, 10);
 }
 
 function sectionHeading(title, description, action = '') {
   return `<div class="section-heading"><div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p></div>${action}</div>`;
+}
+
+function sortHeader(table, key, label) {
+  const sort = state.sorts[table];
+  const active = sort.key === key;
+  const direction = active ? sort.direction : 'asc';
+  const iconPath = active
+    ? (direction === 'asc' ? 'm8 10 4-4 4 4' : 'm8 14 4 4 4-4')
+    : 'm8 9 4-4 4 4M8 15l4 4 4-4';
+  const icon = `<svg class="sort-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="${iconPath}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const ariaSort = active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none';
+  return `<th class="sortable" aria-sort="${ariaSort}"><button class="sort-button${active ? ' is-sorted' : ''}" type="button" data-sort-table="${table}" data-sort-key="${key}" title="Sort by ${escapeHtml(label)}">${escapeHtml(label)}${icon}</button></th>`;
 }
 
 function emptyState(icon, title, description, modalType, buttonLabel) {
@@ -225,9 +255,16 @@ function renderScores() {
 
   const models = new Map(state.models.map((model) => [model.model_id, model]));
   const benchmarks = new Map(state.benchmarks.map((benchmark) => [benchmark.benchmark_id, benchmark]));
-  const rows = filteredScores.slice().sort((left, right) => String(right.created_at ?? '').localeCompare(String(left.created_at ?? '')));
   const showModel = !filter || filter.type !== 'model';
   const showBenchmark = !filter || filter.type !== 'benchmark';
+  const scoreSorters = {
+    model: (score) => recordName(models.get(score.model)) || score.model,
+    benchmark: (score) => recordName(benchmarks.get(score.benchmark)) || score.benchmark,
+    score: (score) => score.score,
+    source: (score) => safeUrl(score.source),
+    created_at: (score) => timestampValue(score.created_at),
+  };
+  const rows = sortRecords(filteredScores, state.sorts.scores, scoreSorters);
   const body = rows.map((score) => {
     const model = models.get(score.model);
     const benchmark = benchmarks.get(score.benchmark);
@@ -260,7 +297,7 @@ function renderScores() {
   }
 
   return sectionHeading(title, description, actions)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr>${showModel ? '<th>Model</th>' : ''}${showBenchmark ? '<th>Benchmark</th>' : ''}<th>Score</th><th>Source</th><th>Recorded</th><th>Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr>${showModel ? sortHeader('scores', 'model', 'Model') : ''}${showBenchmark ? sortHeader('scores', 'benchmark', 'Benchmark') : ''}${sortHeader('scores', 'score', 'Score')}${sortHeader('scores', 'source', 'Source')}${sortHeader('scores', 'created_at', 'Recorded')}<th>Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 function renderModels() {
@@ -269,9 +306,18 @@ function renderModels() {
     return sectionHeading('Models', 'Keep model details together in one place.', addButton)
       + emptyState('◇', 'No models yet', 'Add your first model with its release date, size, context, and other details.', 'model', 'Add your first model');
   }
-  const rows = state.models.slice().sort((left, right) => recordName(left).localeCompare(recordName(right))).map((model) => {
+  const modelSorters = {
+    name: (model) => recordName(model),
+    date: (model) => timestampValue(model.date),
+    total_parameters: (model) => model.total_parameters,
+    open_weight: (model) => model.open_weight,
+    context: (model) => model.context,
+    modalities: (model) => modelModalities(model).join(', '),
+    scores: (model) => entityScoreCount('model', model.model_id),
+  };
+  const rows = sortRecords(state.models, state.sorts.models, modelSorters).map((model) => {
     const url = safeUrl(model.url);
-    const modalities = Array.isArray(model.modalities) ? model.modalities : String(model.modalities ?? '').split(',');
+    const modalities = modelModalities(model);
     return `<tr>
       <td>${entityButton('model', model)}</td>
       <td>${escapeHtml(formatDate(model.date))}</td>
@@ -284,7 +330,7 @@ function renderModels() {
     </tr>`;
   }).join('');
   return sectionHeading('Models', `${state.models.length} model${state.models.length === 1 ? '' : 's'} in the archive. Select a model to see its benchmark scores.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Model</th><th>Released</th><th>Parameters</th><th>Weights</th><th>Context</th><th>Modalities</th><th>Scores</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr>${sortHeader('models', 'name', 'Model')}${sortHeader('models', 'date', 'Released')}${sortHeader('models', 'total_parameters', 'Parameters')}${sortHeader('models', 'open_weight', 'Weights')}${sortHeader('models', 'context', 'Context')}${sortHeader('models', 'modalities', 'Modalities')}${sortHeader('models', 'scores', 'Scores')}<th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderBenchmarks() {
@@ -293,12 +339,18 @@ function renderBenchmarks() {
     return sectionHeading('Benchmarks', 'A shared yardstick for every result.', addButton)
       + emptyState('⌁', 'No benchmarks yet', 'Add a benchmark before recording scores against it.', 'benchmark', 'Add your first benchmark');
   }
-  const rows = state.benchmarks.slice().sort((left, right) => recordName(left).localeCompare(recordName(right))).map((benchmark) => {
+  const benchmarkSorters = {
+    name: (benchmark) => recordName(benchmark),
+    date: (benchmark) => timestampValue(benchmark.date),
+    url: (benchmark) => safeUrl(benchmark.url),
+    scores: (benchmark) => entityScoreCount('benchmark', benchmark.benchmark_id),
+  };
+  const rows = sortRecords(state.benchmarks, state.sorts.benchmarks, benchmarkSorters).map((benchmark) => {
     const url = safeUrl(benchmark.url);
     return `<tr><td>${entityButton('benchmark', benchmark)}</td><td>${escapeHtml(formatDate(benchmark.date))}</td><td>${url ? `<a class="record-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Benchmark site ${externalLinkIcon}</a>` : '—'}</td><td>${scoreCountButton('benchmark', benchmark)}</td><td>${editButton('benchmark', benchmark.benchmark_id, recordName(benchmark))}</td></tr>`;
   }).join('');
   return sectionHeading('Benchmarks', `${state.benchmarks.length} benchmark${state.benchmarks.length === 1 ? '' : 's'} available for scoring. Select a benchmark to see its model scores.`, addButton)
-    + `<div class="table-card"><div class="table-scroll"><table><thead><tr><th>Benchmark</th><th>Released</th><th>Link</th><th>Scores</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    + `<div class="table-card"><div class="table-scroll"><table><thead><tr>${sortHeader('benchmarks', 'name', 'Benchmark')}${sortHeader('benchmarks', 'date', 'Released')}${sortHeader('benchmarks', 'url', 'Link')}${sortHeader('benchmarks', 'scores', 'Scores')}<th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function renderPlots() {
@@ -906,6 +958,20 @@ document.addEventListener('click', (event) => {
     render();
     return;
   }
+  const sortButton = event.target.closest('[data-sort-table][data-sort-key]');
+  if (sortButton) {
+    const table = sortButton.dataset.sortTable;
+    const key = sortButton.dataset.sortKey;
+    if (!state.sorts[table] || !key) return;
+    const current = state.sorts[table];
+    state.sorts[table] = {
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    };
+    render();
+    document.querySelector(`[data-sort-table="${table}"][data-sort-key="${key}"]`)?.focus();
+    return;
+  }
   const viewScores = event.target.closest('[data-view-scores]');
   if (viewScores) {
     const type = viewScores.dataset.viewScores;
@@ -913,6 +979,9 @@ document.addEventListener('click', (event) => {
     const collection = type === 'model' ? 'models' : type === 'benchmark' ? 'benchmarks' : null;
     const idField = type === 'model' ? 'model_id' : 'benchmark_id';
     if (collection && state[collection].some((record) => record[idField] === id)) {
+      const hidesActiveScoreSort = (type === 'model' && state.sorts.scores.key === 'model')
+        || (type === 'benchmark' && state.sorts.scores.key === 'benchmark');
+      if (hidesActiveScoreSort) state.sorts.scores = { ...defaultSorts.scores };
       state.scoreFilter = { type, id };
       state.activeTab = 'scores';
       render();

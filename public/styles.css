@@ -90,6 +90,13 @@ h1 { margin-bottom: 10px; font-size: clamp(32px, 4vw, 47px); line-height: 1.08; 
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th { padding: 13px 18px; color: var(--faint); background: var(--surface-soft); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
+th.sortable { padding: 0; }
+.sort-button { width: 100%; min-height: 39px; display: inline-flex; align-items: center; gap: 6px; padding: 13px 18px; border: 0; color: inherit; background: transparent; font: inherit; letter-spacing: inherit; text-align: left; text-transform: inherit; white-space: nowrap; }
+.sort-button:hover { color: var(--text); background: rgb(255 255 255 / 3%); }
+.sort-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.sort-button.is-sorted { color: var(--accent); }
+.sort-icon { width: 13px; height: 13px; flex: 0 0 auto; opacity: .6; }
+.sort-button.is-sorted .sort-icon { opacity: 1; }
 td { padding: 17px 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; vertical-align: middle; }
 tbody tr:first-child td { border-top: 0; }
 tbody tr:hover { background: rgb(255 255 255 / 2%); }

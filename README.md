@@ -5,6 +5,7 @@ A local-first database and web UI for language models and their benchmark scores
 ## What is included
 
 - **Scores, Models, and Benchmarks tabs** with searchable tables and summary counts.
+- **Clickable sorting on every data column**, with ascending/descending toggles, numeric and date-aware comparisons, and missing values kept at the end.
 - **Clickable model and benchmark names** open filtered score views: model results are grouped by benchmark, and benchmark results include every model. Score counts and multiple sources are preserved.
 - **Add and edit dialogs** for models, benchmarks, and scores, with row-level Edit actions and compact parameter counts such as `4B`, `700M`, and `1.5T`.
 - **Artificial Analysis imports** preserve model context, license, pricing, speed, and latency metadata alongside benchmark results.
@@ -112,6 +113,7 @@ Artificial Analysis model imports also populate nullable `cost_per_task_usd`, `i
 4. Enter the score and, optionally, its source URL.
 5. Use **Edit** on any table row to change its details. Score dialogs are prefilled with the existing model, benchmark, value, and source; model and benchmark dialogs retain their canonical IDs when names change.
 6. Click a model or benchmark name (or its score count) to see only its related results. Model views show benchmark scores; benchmark views show model scores. Use **Show all scores** to clear the filter.
+7. Click any data column heading to sort ascending, then click it again to reverse the order. The active direction is shown in the header; row actions remain available without a sort key.
 
 The create-model and create-benchmark forms also search existing entries as you type. If a name is already present, creation is blocked. If it is very similar to an existing entry, select the existing entry or explicitly confirm that it is different.
 
@@ -257,6 +259,7 @@ src/server.js         HTTP routing, JSON API, and static assets
 src/store.js          Validation, canonical IDs, and JSONL persistence
 shared/fuzzy.js       Matching shared by browser and server
 shared/numbers.js     Compact number parsing shared by browser and server
+shared/sorting.js     Stable, missing-value-aware table sorting shared by the UI
 scripts/              Artificial Analysis XLSX importer (Python/openpyxl)
 public/               Native HTML, CSS, and browser JavaScript
 tests/                Node test-runner and Python importer coverage
