@@ -138,3 +138,41 @@
 {"benchmark_id":"garage","name":"GaRAGe","date":null,"url":"https://github.com/amazon-science/GaRAGe"}
 {"benchmark_id":"ragtruth","name":"RAGTruth","date":null,"url":"https://github.com/ParticleMedia/RAGTruth"}
 {"benchmark_id":"relytoolbench","name":"RelyToolBench","date":null,"url":"https://github.com/X-LANCE/ToolHallucination"}
+{"benchmark_id":"artificial-analysis-intelligence-index","name":"Artificial Analysis Intelligence Index","date":null,"url":null}
+{"benchmark_id":"aa-omniscience-net-score","name":"AA-Omniscience Net Score","date":null,"url":null}
+{"benchmark_id":"aa-briefcase-v1-1","name":"AA-Briefcase v1.1","date":null,"url":null}
+{"benchmark_id":"aa-omniscience-v1-1-accuracy","name":"AA-Omniscience v1.1 Accuracy","date":null,"url":null}
+{"benchmark_id":"aa-omniscience-v1-1-non-hallucination-rate","name":"AA-Omniscience v1.1 Non-Hallucination Rate","date":null,"url":null}
+{"benchmark_id":"automationbench-aa-v1-5","name":"AutomationBench-AA v1.5","date":null,"url":null}
+{"benchmark_id":"terminal-bench-science-0-1","name":"Terminal-Bench-Science 0.1","date":null,"url":null}
+{"benchmark_id":"frontiercode-aa-2-0","name":"FrontierCode-AA 2.0","date":null,"url":null}
+{"benchmark_id":"frontierphysics","name":"FrontierPhysics","date":null,"url":null}
+{"benchmark_id":"hle-diamond","name":"HLE-Diamond","date":null,"url":null}
+{"benchmark_id":"gdp-pdf-v1-1","name":"GDP.pdf v1.1","date":null,"url":null}
+{"benchmark_id":"terminal-bench-4-1","name":"Terminal-Bench 4.1","date":null,"url":null}
+{"benchmark_id":"aa-analystagent","name":"AA-AnalystAgent","date":null,"url":null}
+{"benchmark_id":"harvey-lab-aa-v1-1","name":"Harvey LAB-AA v1.1","date":null,"url":null}
+{"benchmark_id":"vials-aa-v2","name":"VIALS-AA v2","date":null,"url":null}
+{"benchmark_id":"mka","name":"MKA","date":null,"url":null}
+{"benchmark_id":"atlas-finance-aa","name":"ATLAS-Finance-AA","date":null,"url":null}
+{"benchmark_id":"gdpval-aa-v2-1","name":"GDPval-AA v2.1","date":null,"url":null}
+{"benchmark_id":"aa-3d-v2","name":"AA-3D v2","date":null,"url":null}
+{"benchmark_id":"code2video-aa","name":"Code2Video-AA","date":null,"url":null}
+{"benchmark_id":"critpt-v2-hard-subset","name":"CritPt v2 (Hard Subset)","date":null,"url":null}
+{"benchmark_id":"mlcr-aa","name":"MLCR-AA","date":null,"url":null}
+{"benchmark_id":"frontiercode-1-1","name":"FrontierCode 1.1","date":null,"url":null}
+{"benchmark_id":"healthbench","name":"HealthBench","date":null,"url":null}
+{"benchmark_id":"healthbench-professional","name":"HealthBench Professional","date":null,"url":null}
+{"benchmark_id":"aa-calendarbench","name":"AA-CalendarBench","date":null,"url":null}
+{"benchmark_id":"tinkerbench-aa","name":"TinkerBench-AA","date":null,"url":null}
+{"benchmark_id":"deeprsi-v1-1","name":"DeepRSI v1.1","date":null,"url":null}
+{"benchmark_id":"aa-inboxbench","name":"AA-InboxBench","date":null,"url":null}
+{"benchmark_id":"enterpriseops-gym-aa","name":"EnterpriseOps-Gym-AA","date":null,"url":null}
+{"benchmark_id":"humanitys-last-exam","name":"Humanity's Last Exam","date":null,"url":null}
+{"benchmark_id":"critpt","name":"CritPt","date":null,"url":null}
+{"benchmark_id":"itbench-aa","name":"ITBench-AA","date":null,"url":null}
+{"benchmark_id":"terminal-bench-hard","name":"Terminal-Bench Hard","date":null,"url":null}
+{"benchmark_id":"terminal-bench-4-0","name":"Terminal-Bench 4.0","date":null,"url":null}
+{"benchmark_id":"tau-2-bench-telecom","name":"𝜏²-Bench Telecom","date":null,"url":null}
+{"benchmark_id":"apex-agents-aa","name":"APEX-Agents-AA","date":null,"url":null}
+{"benchmark_id":"livecodebench","name":"LiveCodeBench","date":null,"url":null}

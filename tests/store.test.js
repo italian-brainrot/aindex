@@ -256,3 +256,36 @@ test('edit validation excludes the current record and rejects collisions', async
   }), 'DUPLICATE_SCORE');
   await expectStoreError(store.updateScore('missing-score', { score: 1 }), 'SCORE_NOT_FOUND');
 });
+
+test('Artificial Analysis pricing, speed, latency, and license metadata are preserved', async (t) => {
+  const { store, dataDir } = await makeStore(t);
+  const model = await store.createModel({
+    name: 'AA Model',
+    license: 'Open',
+    cost_per_task_usd: 0.0932,
+    input_price_usd_per_million_tokens: '0.30',
+    output_price_usd_per_million_tokens: 1.2,
+    cache_hit_price_usd_per_million_tokens: 0.03,
+    cache_write_price_usd_per_million_tokens: 0.6,
+    time_per_task_minutes: 12.5,
+    average_tokens_per_second: 100,
+    first_answer_latency_seconds: 1.48,
+    first_token_latency_seconds: 0.25,
+  });
+  assert.equal(model.input_price_usd_per_million_tokens, 0.3);
+  assert.equal(model.cost_per_task_usd, 0.0932);
+  assert.equal(model.average_tokens_per_second, 100);
+  assert.equal(model.license, 'Open');
+
+  const updated = await store.updateModel(model.model_id, { name: 'AA Model' });
+  assert.equal(updated.output_price_usd_per_million_tokens, 1.2);
+  assert.equal(updated.first_token_latency_seconds, 0.25);
+  assert.equal(updated.license, 'Open');
+  await expectStoreError(store.updateModel(model.model_id, {
+    average_tokens_per_second: -1,
+  }), 'VALIDATION_ERROR');
+
+  const reloaded = new IndexStore(dataDir);
+  await reloaded.init();
+  assert.deepEqual(await reloaded.getState(), await store.getState());
+});

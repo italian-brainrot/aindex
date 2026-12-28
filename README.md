@@ -7,6 +7,7 @@ A local-first database and web UI for language models and their benchmark scores
 - **Scores, Models, and Benchmarks tabs** with searchable tables and summary counts.
 - **Clickable model and benchmark names** open filtered score views: model results are grouped by benchmark, and benchmark results include every model. Score counts and multiple sources are preserved.
 - **Add and edit dialogs** for models, benchmarks, and scores, with row-level Edit actions and compact parameter counts such as `4B`, `700M`, and `1.5T`.
+- **Artificial Analysis imports** preserve model context, license, pricing, speed, and latency metadata alongside benchmark results.
 - **Fuzzy comboboxes** for choosing existing models and benchmarks. Matching ignores capitalization, punctuation, diacritics, and letter/number spacing differences, and also handles common typos and adjacent transpositions.
 - **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating or renaming to a different entry.
 - **A Plots tab** with an intentionally empty placeholder. Intelligence-over-time and parameter-count plots can be added later without changing the data model.
@@ -52,7 +53,7 @@ The server creates these files on first use:
 - `data/benchmarks.jsonl`
 - `data/scores.jsonl`
 
-Local data files are intentionally gitignored. Each non-empty line is one JSON object. Creates are appended and edits atomically rewrite the affected file; writes are serialized within a server process, and records are loaded back into memory at startup.
+Each non-empty line is one JSON object. Creates are appended and edits atomically rewrite the affected file; writes are serialized within a server process, and records are loaded back into memory at startup. The JSONL data files are tracked so imported archives can be shared and committed.
 
 ### Models
 
@@ -74,6 +75,8 @@ Local data files are intentionally gitignored. Each non-empty line is one JSON o
 `model_id` is initially a canonical slug derived from the name (or from an explicitly supplied `model_id`). `name` is the display name. IDs remain stable when an entry is edited, so existing score references keep working. `date` is a Unix timestamp in seconds; ISO date strings are accepted by the API and converted. Numeric metadata fields are nullable. `modalities` is an array.
 
 In the UI and API, `total_parameters` and `active_parameters` accept either numbers or compact strings with a `K` (thousand), `M` (million), `B` (billion), or `T` (trillion) suffix. Suffixes are case-insensitive and decimals are supported, so `4B`, `4m`, and `1.5T` are valid. Values are stored as numbers.
+
+Artificial Analysis model imports also populate nullable `cost_per_task_usd`, `input_price_usd_per_million_tokens`, `output_price_usd_per_million_tokens`, `cache_hit_price_usd_per_million_tokens`, `cache_write_price_usd_per_million_tokens`, `time_per_task_minutes`, `average_tokens_per_second`, `first_answer_latency_seconds`, `first_token_latency_seconds`, and `license` fields. Prices are USD per million tokens; the other fields use the units in their names. These fields are editable in the model dialog and are preserved by partial API updates.
 
 ### Benchmarks
 
@@ -151,7 +154,7 @@ curl -X POST http://localhost:3000/api/models \
   }'
 ```
 
-`name` is required. For a minimal request, `model_id` can be used instead of `name`. The optional model fields are `date`, `url`, `open_weight`, `total_parameters`, `active_parameters`, `memory_gb`, `context`, and `modalities` (an array or comma-separated string). Parameter counts also accept compact strings such as `"total_parameters": "4B"`.
+`name` is required. For a minimal request, `model_id` can be used instead of `name`. The optional model fields are `date`, `url`, `open_weight`, `total_parameters`, `active_parameters`, `memory_gb`, `context`, `modalities` (an array or comma-separated string), the Artificial Analysis pricing/speed/latency fields listed above, and `license`. Parameter counts also accept compact strings such as `"total_parameters": "4B"`.
 
 ### Create a benchmark
 
@@ -227,6 +230,25 @@ Errors use HTTP status codes and a consistent JSON body:
 
 For a very similar but not identical name, the code is `SIMILAR_MODEL` or `SIMILAR_BENCHMARK`, and `similar` contains ranked suggestions. After verifying that the new entry is genuinely different, agents can retry with `"confirm_similar": true`. Exact duplicates are always rejected.
 
+## Importing an Artificial Analysis export
+
+The importer reads the downloaded XLSX leaderboard directly; it does not need network access. It requires Python 3.10 or newer. Install the development-only workbook dependency and preview the import:
+
+```bash
+python3 -m pip install -r requirements-dev.txt
+npm run import:aa -- /path/to/AA20261228.xlsx --dry-run
+```
+
+Remove `--dry-run` to apply it. The command validates the expected two-row layout, imports all 218 model rows and the 46 intelligence columns (including composite scores), and adds every available numeric result. Percentage-formatted cells are converted to the 0–100 scale used by aindex; Elo and other native scales are unchanged. Pricing, speed, latency, context, and license columns are stored as model metadata rather than incorrectly creating benchmarks for them.
+
+The import is append-only and idempotent. Existing models and benchmarks are reused by normalized name or an explicit alias, and identical scores are skipped. A conflicting existing score aborts before any files are changed. Imported scores use `https://artificialanalysis.ai/leaderboards/models` as their source; model detail-page links are retained in each model's `url` field. To use a different source URL, pass `--source-url`.
+
+Run both Node and importer tests with:
+
+```bash
+npm run test:all
+```
+
 ## Project layout
 
 ```text
@@ -235,8 +257,9 @@ src/server.js         HTTP routing, JSON API, and static assets
 src/store.js          Validation, canonical IDs, and JSONL persistence
 shared/fuzzy.js       Matching shared by browser and server
 shared/numbers.js     Compact number parsing shared by browser and server
+scripts/              Artificial Analysis XLSX importer (Python/openpyxl)
 public/               Native HTML, CSS, and browser JavaScript
-tests/                Node test-runner coverage
+tests/                Node test-runner and Python importer coverage
 ```
 
 The Plots tab is a deliberate placeholder for now; no charting dependency or placeholder data is loaded.

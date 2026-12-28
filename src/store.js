@@ -127,6 +127,44 @@ function modelMetadata(input) {
     memory_gb: optionalNumber(input.memory_gb, 'memory_gb', { nonNegative: true }),
     context: optionalNumber(input.context, 'context', { integer: true, nonNegative: true }),
     modalities: parseModalities(input.modalities),
+    cost_per_task_usd: optionalNumber(input.cost_per_task_usd, 'cost_per_task_usd', { nonNegative: true }),
+    input_price_usd_per_million_tokens: optionalNumber(
+      input.input_price_usd_per_million_tokens,
+      'input_price_usd_per_million_tokens',
+      { nonNegative: true },
+    ),
+    output_price_usd_per_million_tokens: optionalNumber(
+      input.output_price_usd_per_million_tokens,
+      'output_price_usd_per_million_tokens',
+      { nonNegative: true },
+    ),
+    cache_hit_price_usd_per_million_tokens: optionalNumber(
+      input.cache_hit_price_usd_per_million_tokens,
+      'cache_hit_price_usd_per_million_tokens',
+      { nonNegative: true },
+    ),
+    cache_write_price_usd_per_million_tokens: optionalNumber(
+      input.cache_write_price_usd_per_million_tokens,
+      'cache_write_price_usd_per_million_tokens',
+      { nonNegative: true },
+    ),
+    time_per_task_minutes: optionalNumber(input.time_per_task_minutes, 'time_per_task_minutes', { nonNegative: true }),
+    average_tokens_per_second: optionalNumber(
+      input.average_tokens_per_second,
+      'average_tokens_per_second',
+      { nonNegative: true },
+    ),
+    first_answer_latency_seconds: optionalNumber(
+      input.first_answer_latency_seconds,
+      'first_answer_latency_seconds',
+      { nonNegative: true },
+    ),
+    first_token_latency_seconds: optionalNumber(
+      input.first_token_latency_seconds,
+      'first_token_latency_seconds',
+      { nonNegative: true },
+    ),
+    license: cleanString(input.license, 'license'),
   };
 }
 

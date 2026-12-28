@@ -477,6 +477,16 @@ function openModal(type, record = null) {
       <div class="field"><label for="model-memory">Memory (GB)</label><input id="model-memory" name="memory_gb" type="number" min="0" step="any" placeholder="Optional"></div>
       <div class="field"><label for="model-context">Context length</label><input id="model-context" name="context" type="number" min="0" step="1" placeholder="128000"></div>
       <div class="field field-full"><label for="model-modalities">Modalities</label><input id="model-modalities" name="modalities" type="text" placeholder="text, image, audio"><p class="field-help">Comma-separated inputs accepted by the model.</p></div>
+      <div class="field"><label for="model-cost-per-task">Cost per task (USD)</label><input id="model-cost-per-task" name="cost_per_task_usd" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-input-price">Input price (USD / 1M tokens)</label><input id="model-input-price" name="input_price_usd_per_million_tokens" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-output-price">Output price (USD / 1M tokens)</label><input id="model-output-price" name="output_price_usd_per_million_tokens" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-cache-hit-price">Cache hit price (USD / 1M tokens)</label><input id="model-cache-hit-price" name="cache_hit_price_usd_per_million_tokens" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-cache-write-price">Cache write price (USD / 1M tokens)</label><input id="model-cache-write-price" name="cache_write_price_usd_per_million_tokens" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-time-per-task">Time per task (minutes)</label><input id="model-time-per-task" name="time_per_task_minutes" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-average-speed">Average speed (tokens / second)</label><input id="model-average-speed" name="average_tokens_per_second" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-first-answer-latency">First answer latency (seconds)</label><input id="model-first-answer-latency" name="first_answer_latency_seconds" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-first-token-latency">First token latency (seconds)</label><input id="model-first-token-latency" name="first_token_latency_seconds" type="number" min="0" step="any"></div>
+      <div class="field"><label for="model-license">License</label><input id="model-license" name="license" type="text" placeholder="Open or Proprietary"></div>
       <label class="checkbox-row full-row"><input name="open_weight" type="checkbox"> Open weights</label>
     ` : `<div class="field"><label for="benchmark-date">Release date</label><input id="benchmark-date" name="date" type="date"></div><div class="field"><label for="benchmark-url">Benchmark URL</label><input id="benchmark-url" name="url" type="url" placeholder="https://example.com/benchmark"></div>`;
     modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">${modalHeader(title, description)}<form class="modal-form" id="record-form"><div class="form-grid">${nameField}${details}</div><div class="similar-confirm" data-similar-confirm hidden><label><input name="confirm_similar" type="checkbox"> This is a different ${isModel ? 'model' : 'benchmark'}; I’ve checked the similar entries.</label></div>${formErrorMarkup()}${modalActions(editing ? 'Save changes' : `Create ${type}`)}</form></section></div>`;
@@ -541,7 +551,13 @@ function populateEntityForm(type, record) {
   const form = document.querySelector('#record-form');
   form.elements.name.value = record.name ?? '';
   const fields = type === 'model'
-    ? ['date', 'url', 'total_parameters', 'active_parameters', 'memory_gb', 'context', 'modalities']
+    ? [
+      'date', 'url', 'total_parameters', 'active_parameters', 'memory_gb', 'context', 'modalities',
+      'cost_per_task_usd', 'input_price_usd_per_million_tokens', 'output_price_usd_per_million_tokens',
+      'cache_hit_price_usd_per_million_tokens', 'cache_write_price_usd_per_million_tokens',
+      'time_per_task_minutes', 'average_tokens_per_second', 'first_answer_latency_seconds',
+      'first_token_latency_seconds', 'license',
+    ]
     : ['date', 'url'];
   for (const field of fields) {
     const element = form.elements[field];
@@ -578,6 +594,16 @@ function entityPayloadFromForm(type, form, name) {
       memory_gb: numberOrNull(form, 'memory_gb', { label: 'Memory (GB)' }),
       context: numberOrNull(form, 'context', { integer: true, label: 'Context length' }),
       modalities: form.elements.modalities.value,
+      cost_per_task_usd: numberOrNull(form, 'cost_per_task_usd', { label: 'Cost per task' }),
+      input_price_usd_per_million_tokens: numberOrNull(form, 'input_price_usd_per_million_tokens', { label: 'Input price' }),
+      output_price_usd_per_million_tokens: numberOrNull(form, 'output_price_usd_per_million_tokens', { label: 'Output price' }),
+      cache_hit_price_usd_per_million_tokens: numberOrNull(form, 'cache_hit_price_usd_per_million_tokens', { label: 'Cache hit price' }),
+      cache_write_price_usd_per_million_tokens: numberOrNull(form, 'cache_write_price_usd_per_million_tokens', { label: 'Cache write price' }),
+      time_per_task_minutes: numberOrNull(form, 'time_per_task_minutes', { label: 'Time per task' }),
+      average_tokens_per_second: numberOrNull(form, 'average_tokens_per_second', { label: 'Average speed' }),
+      first_answer_latency_seconds: numberOrNull(form, 'first_answer_latency_seconds', { label: 'First answer latency' }),
+      first_token_latency_seconds: numberOrNull(form, 'first_token_latency_seconds', { label: 'First token latency' }),
+      license: form.elements.license?.value || null,
     });
   }
   return payload;
