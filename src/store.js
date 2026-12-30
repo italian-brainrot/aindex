@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   compactName,
   findSimilar,
+  isExplicitModelDisambiguation,
   recordName,
   slugifyName,
   SIMILAR_NAME_THRESHOLD,
@@ -298,12 +299,13 @@ export class IndexStore {
     assertObject(input);
     return this.enqueue(async () => {
       const { name, id } = entityIdentity(input, 'model');
-      const existing = this.models.find((model) => (
-        compactName(model.model_id) === compactName(id) || compactName(recordName(model)) === compactName(name)
+      const duplicate = this.models.find((model) => (
+        (compactName(model.model_id) === compactName(id) || compactName(recordName(model)) === compactName(name))
+        && !isExplicitModelDisambiguation(input, null, model)
       ));
-      if (existing) {
-        throw new StoreError(409, 'DUPLICATE_MODEL', `Model “${recordName(existing)}” already exists.`, {
-          existing,
+      if (duplicate) {
+        throw new StoreError(409, 'DUPLICATE_MODEL', `Model “${recordName(duplicate)}” already exists.`, {
+          existing: duplicate,
         });
       }
 
@@ -344,8 +346,9 @@ export class IndexStore {
       const merged = { ...existing, ...input, model_id: existing.model_id };
       const others = this.models.filter((model) => model.model_id !== existing.model_id);
       const duplicate = others.find((model) => (
-        compactName(model.model_id) === compactName(nameId)
-        || compactName(recordName(model)) === compactName(name)
+        (compactName(model.model_id) === compactName(nameId)
+          || compactName(recordName(model)) === compactName(name))
+        && !isExplicitModelDisambiguation(input, existing, model)
       ));
       if (duplicate) {
         throw new StoreError(409, 'DUPLICATE_MODEL', `Model “${recordName(duplicate)}” already exists.`, {
@@ -458,6 +461,12 @@ export class IndexStore {
     const idField = kind === 'model' ? 'model_id' : 'benchmark_id';
     const direct = records.find((record) => record[idField] === reference);
     if (direct) return direct;
+
+    const exactNameMatches = records.filter((record) => recordName(record) === String(reference).trim());
+    if (exactNameMatches.length === 1) return exactNameMatches[0];
+    if (exactNameMatches.length > 1) {
+      throw new StoreError(409, 'AMBIGUOUS_ENTITY', `More than one ${kind} matches “${reference}”.`);
+    }
 
     const referenceKey = compactName(reference);
     if (!referenceKey) {

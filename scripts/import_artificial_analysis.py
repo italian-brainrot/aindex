@@ -7,10 +7,12 @@ and BG contains the model detail-page hyperlink.  The benchmark names and
 raw headers are kept explicitly below because the XLSX export concatenates
 the benchmark name and its description without a separator.
 
-The importer is append-only by default.  Existing models and benchmarks are
-reused by normalized name or by an explicit alias.  Existing scores with the
-same model/benchmark/source tuple are accepted only when their values agree;
-conflicts abort the import before any file is changed.
+The importer is append-only by default. Existing models and benchmarks are
+reused by normalized name or by an explicit alias, with model detail URLs used
+to disambiguate punctuation-colliding names. Existing scores with the same
+model/benchmark/source tuple are accepted only when their values agree;
+conflicts abort the import before any file is changed. Pass --update-existing
+to refresh AA-owned model metadata and AA-sourced scores from a newer export.
 """
 
 from __future__ import annotations
@@ -252,26 +254,21 @@ def _read_jsonl(filename: Path) -> list[dict[str, Any]]:
     return records
 
 
-def _append_jsonl_atomic(filename: Path, records: Iterable[dict[str, Any]]) -> None:
-    """Append records without reformatting or rewriting existing JSONL lines."""
+def _jsonl_contents(records: Iterable[dict[str, Any]]) -> bytes:
+    return "".join(
+        json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n" for record in records
+    ).encode("utf-8")
 
-    records = list(records)
-    if not records:
-        return
+
+def _write_jsonl_atomic(filename: Path, contents: bytes) -> None:
     filename.parent.mkdir(parents=True, exist_ok=True)
-    original = filename.read_bytes() if filename.exists() else b""
     temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
             mode="wb", dir=filename.parent, prefix=f".{filename.name}.", suffix=".tmp", delete=False
         ) as temporary:
             temporary_name = temporary.name
-            temporary.write(original)
-            if original and not original.endswith(b"\n"):
-                temporary.write(b"\n")
-            for record in records:
-                line = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
-                temporary.write(line.encode("utf-8"))
+            temporary.write(contents)
             temporary.flush()
             os.fsync(temporary.fileno())
         os.replace(temporary_name, filename)
@@ -282,6 +279,23 @@ def _append_jsonl_atomic(filename: Path, records: Iterable[dict[str, Any]]) -> N
                 os.unlink(temporary_name)
             except FileNotFoundError:
                 pass
+
+
+def _append_jsonl_atomic(filename: Path, records: Iterable[dict[str, Any]]) -> None:
+    """Append records without reformatting or rewriting existing JSONL lines."""
+
+    records = list(records)
+    if not records:
+        return
+    original = filename.read_bytes() if filename.exists() else b""
+    separator = b"\n" if original and not original.endswith(b"\n") else b""
+    _write_jsonl_atomic(filename, original + separator + _jsonl_contents(records))
+
+
+def _rewrite_jsonl_atomic(filename: Path, records: Iterable[dict[str, Any]]) -> None:
+    """Atomically replace a JSONL file after an explicit refresh operation."""
+
+    _write_jsonl_atomic(filename, _jsonl_contents(records))
 
 
 def _model_record(row: int, worksheet: Any) -> dict[str, Any]:
@@ -356,6 +370,35 @@ def _same_score(left: Any, right: Any) -> bool:
         return False
 
 
+def _model_url_key(value: Any) -> str:
+    return str(value).strip().rstrip("/") if value else ""
+
+
+def _is_artificial_analysis_url(value: Any) -> bool:
+    hostname = (urlparse(str(value or "")).hostname or "").lower()
+    return hostname.removeprefix("www.") == "artificialanalysis.ai"
+
+
+def _refresh_model_metadata(existing: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
+    """Refresh only AA-owned fields, preserving manually curated model data."""
+
+    refreshed = dict(existing)
+    refreshed["url"] = candidate["url"]
+    refreshed["open_weight"] = candidate["open_weight"]
+    for field in MODEL_METADATA_FIELDS:
+        refreshed[field] = candidate.get(field)
+    return refreshed
+
+
+def _available_model_id(base: str, models_by_id: dict[str, dict[str, Any]]) -> str:
+    if base not in models_by_id:
+        return base
+    suffix = 2
+    while f"{base}-{suffix}" in models_by_id:
+        suffix += 1
+    return f"{base}-{suffix}"
+
+
 def import_workbook(
     workbook_path: str | Path,
     data_dir: str | Path,
@@ -363,6 +406,7 @@ def import_workbook(
     dry_run: bool = False,
     source_url: str = LEADERBOARD_URL,
     created_at: str | None = None,
+    update_existing: bool = False,
 ) -> dict[str, Any]:
     """Plan and optionally apply an import, returning a summary dictionary."""
 
@@ -381,7 +425,13 @@ def import_workbook(
     existing_scores = _read_jsonl(scores_path)
 
     models_by_id = {record["model_id"]: record for record in existing_models}
-    models_by_name = {compact_name(record.get("name", record.get("model_id", ""))): record for record in existing_models}
+    models_by_url: dict[str, list[dict[str, Any]]] = {}
+    models_by_name: dict[str, list[dict[str, Any]]] = {}
+    for record in existing_models:
+        url_key = _model_url_key(record.get("url"))
+        if url_key:
+            models_by_url.setdefault(url_key, []).append(record)
+        models_by_name.setdefault(compact_name(record.get("name", record.get("model_id", ""))), []).append(record)
     benchmarks_by_id = {record["benchmark_id"]: record for record in existing_benchmarks}
     benchmarks_by_name = {
         compact_name(record.get("name", record.get("benchmark_id", ""))): record for record in existing_benchmarks
@@ -390,6 +440,8 @@ def import_workbook(
     new_models: list[dict[str, Any]] = []
     new_benchmarks: list[dict[str, Any]] = []
     new_scores: list[dict[str, Any]] = []
+    updated_models: dict[str, dict[str, Any]] = {}
+    updated_scores: dict[str, dict[str, Any]] = {}
     model_rows: list[int] = []
     model_ids_by_row: dict[int, str] = {}
     benchmark_ids_by_column: dict[int, str] = {}
@@ -398,29 +450,80 @@ def import_workbook(
     skipped_scores = 0
     conflicts: list[dict[str, Any]] = []
 
-    # First create/reuse every model so all score references are known.
+    # First create/reuse every model so all score references are known. Model
+    # detail URLs are the primary identity when punctuation-insensitive names
+    # collide (for example, "Command A+" and "Command A").
     for row in range(3, worksheet.max_row + 1):
         if worksheet.cell(row, 1).value is None or not str(worksheet.cell(row, 1).value).strip():
             continue
         model_rows.append(row)
         candidate = _model_record(row, worksheet)
-        model_id = candidate["model_id"]
-        if not model_id:
+        base_id = candidate["model_id"]
+        if not base_id:
             raise ImportErrorWithDetails(f"row {row} model name does not produce an ID")
-        by_id = models_by_id.get(model_id)
-        by_name = models_by_name.get(compact_name(candidate["name"]))
-        if by_id is not None and compact_name(by_id.get("name", "")) != compact_name(candidate["name"]):
-            conflicts.append({"type": "model_id", "row": row, "id": model_id, "existing": by_id["name"]})
+        url_key = _model_url_key(candidate["url"])
+        url_matches = models_by_url.get(url_key, []) if url_key else []
+        if len(url_matches) > 1:
+            conflicts.append({"type": "duplicate_model_url", "row": row, "url": candidate["url"]})
             continue
-        existing = by_id or by_name
+        existing = url_matches[0] if url_matches else None
+
+        if existing is None:
+            by_id = models_by_id.get(base_id)
+            name_matches = models_by_name.get(compact_name(candidate["name"]), [])
+            candidates: list[dict[str, Any]] = []
+            for match in ([by_id] if by_id is not None else []) + name_matches:
+                if all(match["model_id"] != item["model_id"] for item in candidates):
+                    candidates.append(match)
+            compatible: list[dict[str, Any]] = []
+            for match in candidates:
+                if compact_name(match.get("name", "")) != compact_name(candidate["name"]):
+                    continue
+                existing_url = _model_url_key(match.get("url"))
+                if existing_url and url_key and existing_url != url_key:
+                    # Two different AA detail pages are distinct models even if
+                    # their names normalize to the same punctuation-free ID.
+                    if _is_artificial_analysis_url(existing_url) and _is_artificial_analysis_url(candidate["url"]):
+                        continue
+                compatible.append(match)
+            if len(compatible) > 1:
+                conflicts.append({"type": "ambiguous_model", "row": row, "name": candidate["name"]})
+                continue
+            if compatible:
+                existing = compatible[0]
+
         if existing is not None:
-            model_ids_by_row[row] = existing["model_id"]
+            existing_id = existing["model_id"]
+            model_ids_by_row[row] = existing_id
             reused_models += 1
+            if (
+                update_existing
+                and url_key
+                and _model_url_key(existing.get("url")) == url_key
+                and _is_artificial_analysis_url(candidate["url"])
+            ):
+                refreshed = _refresh_model_metadata(existing, candidate)
+                if refreshed != existing:
+                    updated_models[existing_id] = refreshed
+                    models_by_id[existing_id] = refreshed
+                    models_by_url[url_key] = [
+                        refreshed if match["model_id"] == existing_id else match
+                        for match in models_by_url.get(url_key, [])
+                    ]
+                    name_key = compact_name(existing.get("name", ""))
+                    models_by_name[name_key] = [
+                        refreshed if match["model_id"] == existing_id else match
+                        for match in models_by_name.get(name_key, [])
+                    ]
             continue
+
+        model_id = _available_model_id(base_id, models_by_id)
         candidate["model_id"] = model_id
         new_models.append(candidate)
         models_by_id[model_id] = candidate
-        models_by_name[compact_name(candidate["name"])] = candidate
+        models_by_name.setdefault(compact_name(candidate["name"]), []).append(candidate)
+        if url_key:
+            models_by_url.setdefault(url_key, []).append(candidate)
         model_ids_by_row[row] = model_id
 
     # Then create/reuse benchmarks, honoring explicit aliases for names that
@@ -470,7 +573,14 @@ def import_workbook(
             seen_new_scores.add(key)
             existing = score_by_key.get(key)
             if existing is not None:
-                if not _same_score(existing.get("score"), score):
+                if _same_score(existing.get("score"), score):
+                    skipped_scores += 1
+                elif update_existing and str(existing.get("source") or "") == source_url:
+                    refreshed = dict(existing)
+                    refreshed["score"] = score
+                    updated_scores[existing["id"]] = refreshed
+                    score_by_key[key] = refreshed
+                else:
                     conflicts.append({
                         "type": "score_conflict",
                         "row": row,
@@ -480,8 +590,6 @@ def import_workbook(
                         "existing": existing.get("score"),
                         "imported": score,
                     })
-                else:
-                    skipped_scores += 1
                 continue
             record = {
                 "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"aindex:aa:{key[0]}:{key[1]}:{key[2]}")),
@@ -497,22 +605,33 @@ def import_workbook(
     if conflicts:
         raise ImportErrorWithDetails(f"import conflicts: {json.dumps(conflicts, ensure_ascii=False)}")
 
+    models = [updated_models.get(record["model_id"], record) for record in existing_models] + new_models
+    scores = [updated_scores.get(record["id"], record) for record in existing_scores] + new_scores
     summary = {
         "models_added": len(new_models),
         "models_reused": reused_models,
-        "models_total": len(existing_models) + len(new_models),
+        "models_updated": len(updated_models),
+        "models_total": len(models),
         "benchmarks_added": len(new_benchmarks),
         "benchmarks_reused": reused_benchmarks,
         "benchmarks_total": len(existing_benchmarks) + len(new_benchmarks),
         "scores_added": len(new_scores),
+        "scores_updated": len(updated_scores),
         "scores_skipped": skipped_scores,
-        "scores_total": len(existing_scores) + len(new_scores),
+        "scores_total": len(scores),
+        "update_existing": update_existing,
         "dry_run": dry_run,
     }
     if not dry_run:
-        _append_jsonl_atomic(models_path, new_models)
+        if updated_models:
+            _rewrite_jsonl_atomic(models_path, models)
+        else:
+            _append_jsonl_atomic(models_path, new_models)
         _append_jsonl_atomic(benchmarks_path, new_benchmarks)
-        _append_jsonl_atomic(scores_path, new_scores)
+        if updated_scores:
+            _rewrite_jsonl_atomic(scores_path, scores)
+        else:
+            _append_jsonl_atomic(scores_path, new_scores)
     return summary
 
 
@@ -523,6 +642,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Validate and report without changing files")
     parser.add_argument("--source-url", default=LEADERBOARD_URL, help="URL stored on imported scores")
     parser.add_argument("--created-at", help="ISO timestamp for new score records (defaults to now)")
+    parser.add_argument(
+        "--update-existing",
+        action="store_true",
+        help="Refresh AA-owned model metadata and AA-sourced scores from this workbook",
+    )
     arguments = parser.parse_args(argv)
     try:
         summary = import_workbook(
@@ -531,6 +655,7 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=arguments.dry_run,
             source_url=arguments.source_url,
             created_at=arguments.created_at,
+            update_existing=arguments.update_existing,
         )
     except (ImportErrorWithDetails, OSError, ValueError) as error:
         print(f"Import failed: {error}", file=sys.stderr)

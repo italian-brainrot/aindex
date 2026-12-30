@@ -165,6 +165,84 @@ class ArtificialAnalysisImportTest(unittest.TestCase):
         self.assertEqual(benchmark_names["enterpriseops-gym"], "EnterpriseOps-Gym")
         self.assertEqual(benchmark_names["tau-3-bench-banking"], "τ³-Bench Banking")
 
+    def test_punctuation_colliding_names_use_urls_and_unique_stable_ids(self):
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(self.workbook_path)
+        worksheet = workbook.active
+        worksheet["A3"] = "Command A+"
+        worksheet["A4"] = "Command A"
+        worksheet["BG3"].hyperlink = "https://artificialanalysis.ai/models/command-a-plus"
+        worksheet["BG4"].hyperlink = "https://artificialanalysis.ai/models/command-a"
+        worksheet["B3"] = 6
+        worksheet["B4"] = 4
+        workbook.save(self.workbook_path)
+
+        summary = self.run_import()
+        self.assertEqual(summary["models_added"], 2)
+        models = read_jsonl(self.data_dir / "models.jsonl")
+        self.assertEqual([record["model_id"] for record in models], ["command-a", "command-a-2"])
+        scores = read_jsonl(self.data_dir / "scores.jsonl")
+        intelligence_scores = {
+            record["model"]: record["score"]
+            for record in scores if record["benchmark"] == "artificial-analysis-intelligence-index"
+        }
+        self.assertEqual(intelligence_scores, {"command-a": 6, "command-a-2": 4})
+
+        before = [path.read_bytes() for path in (self.data_dir / "models.jsonl", self.data_dir / "scores.jsonl")]
+        rerun = self.run_import()
+        self.assertEqual(rerun["models_added"], 0)
+        self.assertEqual(rerun["models_reused"], 2)
+        self.assertEqual(rerun["scores_added"], 0)
+        self.assertEqual(rerun["scores_skipped"], 7)
+        self.assertEqual(
+            before,
+            [(self.data_dir / "models.jsonl").read_bytes(), (self.data_dir / "scores.jsonl").read_bytes()],
+        )
+
+    def test_update_existing_refreshes_aa_fields_and_preserves_curated_fields(self):
+        self.run_import()
+        models_path = self.data_dir / "models.jsonl"
+        models = read_jsonl(models_path)
+        models[0]["total_parameters"] = 123
+        models[0]["date"] = 456
+        models_path.write_text("".join(json.dumps(record) + "\n" for record in models), encoding="utf-8")
+        scores_path = self.data_dir / "scores.jsonl"
+        original_scores = read_jsonl(scores_path)
+        original_score = next(record for record in original_scores if record["benchmark"] == "artificial-analysis-intelligence-index")
+
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(self.workbook_path)
+        worksheet = workbook.active
+        worksheet["AV3"] = "$0.10"
+        worksheet["BB3"] = 123
+        worksheet["B3"] = 66
+        workbook.save(self.workbook_path)
+
+        summary = self.run_import(update_existing=True)
+        self.assertEqual(summary["models_updated"], 1)
+        self.assertEqual(summary["scores_updated"], 1)
+        self.assertEqual(summary["scores_added"], 0)
+        self.assertEqual(summary["scores_skipped"], 6)
+        updated_model = read_jsonl(models_path)[0]
+        self.assertEqual(updated_model["cost_per_task_usd"], 0.1)
+        self.assertEqual(updated_model["average_tokens_per_second"], 123)
+        self.assertEqual(updated_model["total_parameters"], 123)
+        self.assertEqual(updated_model["date"], 456)
+        updated_score = next(
+            record for record in read_jsonl(scores_path)
+            if record["benchmark"] == "artificial-analysis-intelligence-index"
+        )
+        self.assertEqual(updated_score["score"], 66)
+        self.assertEqual(updated_score["id"], original_score["id"])
+        self.assertEqual(updated_score["created_at"], original_score["created_at"])
+
+        rerun = self.run_import(update_existing=True)
+        self.assertEqual(rerun["models_updated"], 0)
+        self.assertEqual(rerun["scores_updated"], 0)
+        self.assertEqual(rerun["scores_skipped"], 7)
+
     def test_conflicting_existing_score_aborts_without_changes(self):
         self.run_import()
         scores_path = self.data_dir / "scores.jsonl"

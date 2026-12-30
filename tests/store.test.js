@@ -289,3 +289,27 @@ test('Artificial Analysis pricing, speed, latency, and license metadata are pres
   await reloaded.init();
   assert.deepEqual(await reloaded.getState(), await store.getState());
 });
+
+test('explicit model IDs disambiguate punctuation-colliding names without weakening duplicates', async (t) => {
+  const { store } = await makeStore(t);
+  const plus = await store.createModel({ name: 'Command A+', model_id: 'command-a' });
+  const base = await store.createModel({ name: 'Command A', model_id: 'command-a-2' });
+  assert.equal(plus.model_id, 'command-a');
+  assert.equal(base.model_id, 'command-a-2');
+  await expectStoreError(store.createModel({ name: 'Command A' }), 'DUPLICATE_MODEL');
+
+  const benchmark = await store.createBenchmark({ name: 'MMLU' });
+  const plusScore = await store.createScore({
+    model: 'Command A+', benchmark: benchmark.benchmark_id, score: 60, source: 'https://example.com/plus',
+  });
+  const baseScore = await store.createScore({
+    model: 'Command A', benchmark: benchmark.benchmark_id, score: 40, source: 'https://example.com/base',
+  });
+  assert.equal(plusScore.model, 'command-a');
+  assert.equal(baseScore.model, 'command-a-2');
+
+  const updatedPlus = await store.updateModel(plus.model_id, { license: 'Open' });
+  const updatedBase = await store.updateModel(base.model_id, { average_tokens_per_second: 100 });
+  assert.equal(updatedPlus.license, 'Open');
+  assert.equal(updatedBase.average_tokens_per_second, 100);
+});

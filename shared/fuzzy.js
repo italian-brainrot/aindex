@@ -32,6 +32,26 @@ export function recordName(record) {
   return String(record?.name ?? record?.model_id ?? record?.benchmark_id ?? '');
 }
 
+/**
+ * Allow an explicitly disambiguated model ID to coexist with a punctuation-
+ * insensitive name collision. Ordinary creates and edits still reject duplicates.
+ */
+export function isExplicitModelDisambiguation(input, current, other) {
+  const inputName = input.name ?? input.model ?? current?.name ?? '';
+  const otherName = recordName(other);
+  if (compactName(inputName) !== compactName(otherName) || String(inputName).trim() === otherName.trim()) {
+    return false;
+  }
+  const candidateId = current?.model_id ?? input.model_id;
+  const otherId = other.model_id;
+  const candidateCanonicalId = slugifyName(current?.name ?? inputName);
+  const otherCanonicalId = slugifyName(otherName);
+  if (candidateId && candidateId !== candidateCanonicalId && candidateId !== otherId) return true;
+  // During an edit, the other record may carry the explicit disambiguated ID
+  // even when the record being edited still has its original canonical ID.
+  return Boolean(current && otherId && otherId !== otherCanonicalId && otherId !== candidateId);
+}
+
 function levenshteinDistance(left, right) {
   const a = Array.from(left);
   const b = Array.from(right);

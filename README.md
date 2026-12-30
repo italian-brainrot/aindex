@@ -10,7 +10,7 @@ A local-first database and web UI for language models and their benchmark scores
 - **Add and edit dialogs** for models, benchmarks, and scores, with row-level Edit actions and compact parameter counts such as `4B`, `700M`, and `1.5T`.
 - **Artificial Analysis imports** preserve model context, license, pricing, speed, and latency metadata alongside benchmark results.
 - **Fuzzy comboboxes** for choosing existing models and benchmarks. Matching ignores capitalization, punctuation, diacritics, and letter/number spacing differences, and also handles common typos and adjacent transpositions.
-- **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating or renaming to a different entry.
+- **Duplicate protection** in both the UI and API. Exact normalized duplicates are rejected; very similar names return suggestions and require an explicit confirmation before creating or renaming to a different entry. Explicit noncanonical IDs can intentionally disambiguate punctuation-colliding imported models without weakening ordinary duplicate checks.
 - **A Plots tab** with an intentionally empty placeholder. Intelligence-over-time and parameter-count plots can be added later without changing the data model.
 - **A JSON API** for agents, including fuzzy search endpoints.
 - **JSONL persistence** with no external runtime dependencies.
@@ -238,12 +238,20 @@ The importer reads the downloaded XLSX leaderboard directly; it does not need ne
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
-npm run import:aa -- /path/to/AA20261228.xlsx --dry-run
+npm run import:aa -- /path/to/leaderboard.xlsx --dry-run
 ```
 
-Remove `--dry-run` to apply it. The command validates the expected two-row layout, imports all 218 model rows and the 46 intelligence columns (including composite scores), and adds every available numeric result. Percentage-formatted cells are converted to the 0–100 scale used by aindex; Elo and other native scales are unchanged. Pricing, speed, latency, context, and license columns are stored as model metadata rather than incorrectly creating benchmarks for them.
+Remove `--dry-run` to apply it. The command validates the expected two-row layout, imports every model row and the 46 intelligence columns (including composite scores), and adds every available numeric result. Percentage-formatted cells are converted to the 0–100 scale used by aindex; Elo and other native scales are unchanged. Pricing, speed, latency, context, and license columns are stored as model metadata rather than incorrectly creating benchmarks for them.
 
-The import is append-only and idempotent. Existing models and benchmarks are reused by normalized name or an explicit alias, and identical scores are skipped. A conflicting existing score aborts before any files are changed. Imported scores use `https://artificialanalysis.ai/leaderboards/models` as their source; model detail-page links are retained in each model's `url` field. To use a different source URL, pass `--source-url`.
+The import is idempotent. Existing models and benchmarks are reused by normalized name or an explicit alias, and identical scores are skipped. Model detail URLs take precedence when punctuation-insensitive names collide; a distinct model receives a stable numeric ID suffix rather than being merged with the wrong entry. A conflicting existing score aborts before any files are changed. Imported scores use `https://artificialanalysis.ai/leaderboards/models` as their source; model detail-page links are retained in each model's `url` field. To use a different source URL, pass `--source-url`.
+
+For a newer snapshot, pass `--update-existing` to refresh AA-owned model metadata and AA-sourced scores while preserving stable IDs, manually curated fields, and scores from other sources:
+
+```bash
+npm run import:aa -- /path/to/newer-leaderboard.xlsx --update-existing
+```
+
+Without that flag, the importer remains append-only and reports changed values as conflicts instead of overwriting them.
 
 Run both Node and importer tests with:
 

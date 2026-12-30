@@ -1,6 +1,7 @@
 import {
   compactName,
   findSimilar,
+  isExplicitModelDisambiguation,
   rankMatches,
   recordName,
   slugifyName,
@@ -721,8 +722,9 @@ function updateEditEntityForm(type, record, form) {
   const name = form.elements.name.value.trim();
   const nameId = slugifyName(name);
   const exact = name ? others.find((candidate) => (
-    compactName(candidate[idField]) === compactName(nameId)
-    || compactName(recordName(candidate)) === compactName(name)
+    (compactName(candidate[idField]) === compactName(nameId)
+      || compactName(recordName(candidate)) === compactName(name))
+    && (!isModel || !isExplicitModelDisambiguation({ name }, record, candidate))
   )) : null;
   const nameChanged = compactName(recordName(record)) !== compactName(name);
   const similar = name && !exact && nameChanged
@@ -775,8 +777,9 @@ async function handleEditEntitySubmit(event, type, record, form) {
   const others = records.filter((candidate) => candidate[idField] !== record[idField]);
   const nameId = slugifyName(name);
   const duplicate = others.find((candidate) => (
-    compactName(candidate[idField]) === compactName(nameId)
-    || compactName(recordName(candidate)) === compactName(name)
+    (compactName(candidate[idField]) === compactName(nameId)
+      || compactName(recordName(candidate)) === compactName(name))
+    && (!isModel || !isExplicitModelDisambiguation({ name }, record, candidate))
   ));
   if (duplicate) {
     updateEditEntityForm(type, record, form);
